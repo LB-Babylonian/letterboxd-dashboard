@@ -235,6 +235,7 @@ async function fetchOne({ name, year }) {
       return {
         title: name, year, tmdb_id: null, poster: null, directors: null,
         genres: null, runtime: null, countries: null, cast_members: null,
+        original_language: null,
       };
     }
     id = hit.id;
@@ -274,6 +275,9 @@ async function fetchOne({ name, year }) {
     runtime: det.runtime || null,
     countries: join((det.production_countries || []).map((c) => c.iso_3166_1)),
     cast_members: join(cast.slice(0, 5).map((c) => c.name)),
+    // ISO 639-1 ("fr", "ko"). The dashboard's Foreign card ranks films by it; the column is added
+    // by supabase/add_original_language.sql, which must run before this script writes the field.
+    original_language: det.original_language || null,
   };
 }
 
