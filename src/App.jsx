@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef, Component } from "react";
+import { createPortal } from "react-dom";
 import { BarChart, Bar, LineChart, Line, ScatterChart, Scatter, XAxis, YAxis, ZAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, ReferenceLine, LabelList } from "recharts";
 import { createClient } from "@supabase/supabase-js";
 // Supabase config comes from .env (see .env.example). Note that Vite inlines
@@ -306,12 +307,6 @@ function textOn(hex){var c=hexToRgb(hex);var L=(0.2126*c.r+0.7152*c.g+0.0722*c.b
 // Mark colour for a table row / distribution cell. Unrated stays recessive grey.
 function rCT(r){return(!r||r===0)?NEUTRAL.mutedSoft:VIZ_MARK}
 
-// Interpolate continuously along a ramp, t in [0,1].
-function lerpRamp(ramp,t){
-  var x=Math.max(0,Math.min(1,t))*(ramp.length-1),i=Math.floor(x);
-  if(i>=ramp.length-1)return ramp[ramp.length-1];
-  return blend(ramp[i],ramp[i+1],x-i);
-}
 
 // Year -> its own hue, by position among the years actually present (never modulo,
 // never recycled). Past the slot list, grey: a generated hue would assert a
@@ -327,13 +322,6 @@ function yC(year,allYears){
 
 // Stacked series, fixed order.
 function seriesColors(){return VIZ_SERIES.slice()}
-
-// Calendar heat: step along VIZ_HEAT itself. This previously blended from the surface
-// toward the ramp's top, which desaturated as it darkened — mid-range cells landed at
-// 30-42% saturation against the bars' 88%, so the calendar read dull beside every other
-// chart. Stepping the real ramp holds 86-100% throughout, and the quietest 1-film cell
-// still sits 2.15:1 clear of an empty day.
-function hmColor(count,max){if(!count)return NEUTRAL.surface;return lerpRamp(VIZ_HEAT,max>0?count/max:0)}
 
 // Read-only category styling — keeps using fixed colors for tag admin (rarely used, not worth theming)
 var CI_BASE={
@@ -412,38 +400,6 @@ function aggMulti(films,keysOf){
   films.forEach(function(e){keysOf(e).forEach(function(k){if(!k)return;if(!m[k])m[k]={c:0,s:0,r:0};m[k].c++;if(e.rating!==null){m[k].s+=e.rating;m[k].r++}})});
   return Object.keys(m).map(function(n){var v=m[n];return{name:n,Films:v.c,Avg:v.r?parseFloat((v.s/v.r).toFixed(2)):0}}).sort(function(a,b){return b.Films-a.Films});
 }
-function getWeekMon(ds){var d=new Date(ds+'T12:00:00');var day=d.getDay();d.setDate(d.getDate()-(day===0?6:day-1));return d.toISOString().slice(0,10)}
-// Day and week streaks. The week figure the hero shows is the LONGEST run, not the current
-// one: today they are the same 217 weeks, but a label that says "current" becomes wrong the
-// first week a film is missed, and the interesting fact about a four-year run is its length.
-//
-// Steps by calendar weeks rather than comparing timestamps. Two Mondays a week apart are not
-// 7x24h across a DST change — they are 167 or 169 hours — so an arithmetic comparison silently
-// breaks every run at the March and October transitions.
-function calcStreaks(films){
-  var dates=Array.from(new Set(films.map(function(e){return e.date}))).sort();
-  if(!dates.length)return{day:0,week:0,wr:'',longest:0,lwr:''};
-  var ds=new Set(dates),last=dates[dates.length-1];
-  var dayS=0,cd=new Date(last+'T12:00:00');
-  while(ds.has(cd.toISOString().slice(0,10))){dayS++;cd.setDate(cd.getDate()-1)}
-  var shift=function(iso,n){var d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
-  var weekList=Array.from(new Set(dates.map(function(d){return getWeekMon(d)}))).sort();
-  var weeks=new Set(weekList);
-  // current run, counting back from the most recent week
-  var weekS=0,cm=getWeekMon(last);
-  while(weeks.has(cm)){weekS++;cm=shift(cm,-7)}
-  // longest run: start only at weeks with no predecessor, then walk forward
-  var best=0,bs=null,be=null;
-  weekList.forEach(function(w){
-    if(weeks.has(shift(w,-7)))return;
-    var n=1,c=w;
-    while(weeks.has(shift(c,7))){n++;c=shift(c,7)}
-    if(n>best){best=n;bs=w;be=c}
-  });
-  var fmt=function(a,b){if(!a)return'';var x=a.split('-').map(Number),y=shift(b,6).split('-').map(Number);
-    return MS[x[1]-1]+' '+x[2]+', '+x[0]+' \u2013 '+MS[y[1]-1]+' '+y[2]+', '+y[0]};
-  return{day:dayS,week:weekS,wr:fmt(shift(getWeekMon(last),-(weekS-1)),getWeekMon(last)),longest:best,lwr:fmt(bs,be)};
-}
 // Only the things that make a COST wrong. The unrated-films list and the sub-venue-premium
 // list were inventories rather than problems: a film can simply be unrated, and a price on a
 // pass-covered visit is usually a real extra payment, not a mistake.
@@ -459,6 +415,50 @@ var CostTip=function(p){var T=p.T;if(!p.active||!p.payload||!p.payload.length)re
 function SectionHead(p){var T=p.T;return <div className="flex items-baseline justify-between mb-3 pb-2" style={{borderBottom:'0.5px solid '+NEUTRAL.border}}><div className="text-base" style={{color:NEUTRAL.ink,fontWeight:500,letterSpacing:'-0.01em'}}>{p.title}{p.count!=null&&<span className="ml-2 text-xs font-normal" style={{color:NEUTRAL.muted}}>{p.count}</span>}</div>{p.aside}</div>}
 
 // Stat — Editorial label / large number / optional sub.
+// One share in the hero's viewing profile. The four meters sit on one 0-100% scale so they read
+// as a profile rather than four unrelated numbers. When a year or range is selected, `base` is the
+// all-time share and draws as a tick: the fill against the tick is the comparison, so the card
+// never prints two percentages for one figure. The exact baseline is in the hover note.
+function HeroMeter(p){
+  var[open,sOpen]=useState(null);
+  var pct=p.total?p.count/p.total*100:0,hasBase=p.base!=null;
+  var rows=p.breakdown||[],has=rows.length>0;
+  // The card is drawn into document.body at a fixed position: the hero frame clips its overflow
+  // (for the theme's background art), so a card positioned inside it would be cut off at its edge.
+  var show=function(ev){if(!has)return;var r=ev.currentTarget.getBoundingClientRect();var w=260;sOpen({x:Math.max(8,Math.min(r.left,window.innerWidth-w-8)),y:r.bottom+8,w:w})};
+  useEffect(function(){if(!open)return;var c=function(){sOpen(null)};window.addEventListener('scroll',c,true);return function(){window.removeEventListener('scroll',c,true)}},[open]);
+  var top=rows.slice(0,10),rest=rows.slice(10),max=top.length?top[0].n:1;
+  var restN=rest.reduce(function(s,r){return s+r.n},0);
+  return <div onMouseEnter={show} onMouseLeave={function(){sOpen(null)}} onClick={function(ev){if(!open)show(ev)}} style={{cursor:has?'help':'default'}}>
+    <div className="flex items-center gap-1.5" style={{marginBottom:4}}>
+      <span style={{fontSize:9.5,letterSpacing:'0.14em',color:p.cLabel,textTransform:'uppercase',fontWeight:500}}>{p.label}</span>
+      {/* The pill says "there is more here" before anyone hovers; it lights up while the card is open. */}
+      {has&&<span aria-hidden="true" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',width:13,height:13,borderRadius:7,fontSize:8.5,fontWeight:600,fontStyle:'italic',fontFamily:'Georgia, serif',lineHeight:1,
+        color:open?textOn(p.cFill):p.cLabel,background:open?p.cFill:'transparent',border:'1px solid '+(open?p.cFill:p.cLabel),opacity:open?1:0.75}}>i</span>}
+    </div>
+    <div style={{fontSize:28,fontWeight:600,color:p.cMetric,letterSpacing:'-0.02em',lineHeight:1,fontFamily:fontOf(FIGURE_FONT),fontVariantNumeric:'tabular-nums'}}>{p.total?Math.round(pct)+'%':'—'}</div>
+    <div style={{position:'relative',height:12,marginTop:8}}>
+      <div style={{position:'absolute',left:0,right:0,top:4,height:4,borderRadius:2,background:p.cTrack}}/>
+      <div style={{position:'absolute',left:0,top:4,height:4,borderRadius:2,width:pct+'%',background:p.cFill}}/>
+      {hasBase&&<div style={{position:'absolute',top:0,height:12,width:2,borderRadius:1,left:'calc('+p.base+'% - 1px)',background:p.cMetric}}/>}
+    </div>
+    <div style={{fontSize:10.5,color:p.cSub,marginTop:3,fontVariantNumeric:'tabular-nums'}}>{p.count.toLocaleString()} films</div>
+    {open&&createPortal(<div style={{position:'fixed',left:open.x,top:open.y,width:open.w,zIndex:60,background:NEUTRAL.paper,border:'0.5px solid '+NEUTRAL.borderStrong,borderRadius:6,padding:'10px 12px',boxShadow:'0 8px 24px rgba(0,0,0,0.35)',pointerEvents:'none',fontFamily:fontOf('sans')}}>
+      <div style={{fontSize:11,fontWeight:500,color:NEUTRAL.ink}}>{p.title}</div>
+      <div style={{fontSize:10.5,color:NEUTRAL.muted,marginTop:2,fontVariantNumeric:'tabular-nums'}}>
+        {Math.round(pct)}% of watches{hasBase?<span> {'·'} all-time average {Math.round(p.base)}%</span>:null}
+      </div>
+      <div className="space-y-1" style={{marginTop:8}}>
+        {top.map(function(r){return <div key={r.name} className="flex items-center gap-2" style={{fontSize:11}}>
+          <div className="truncate" style={{width:112,color:NEUTRAL.inkSoft}}>{r.name}</div>
+          <div className="flex-1" style={{height:4,borderRadius:2,background:NEUTRAL.surfaceAlt}}><div style={{height:4,borderRadius:2,width:(r.n/max*100)+'%',background:p.cFill}}/></div>
+          <div style={{width:24,textAlign:'right',color:NEUTRAL.ink,fontVariantNumeric:'tabular-nums'}}>{r.n}</div>
+        </div>})}
+      </div>
+      {rest.length>0&&<div style={{fontSize:10.5,color:NEUTRAL.muted,marginTop:6}}>+ {rest.length} more {'\u00b7'} {restN} in all</div>}
+    </div>,document.body)}
+  </div>}
+
 function Stat(p){var T=p.T;var yoyColor=p.yoy?(p.yoy.charAt(0)==='+'?T.primary:p.yoy.charAt(0)==='-'?VIZ_MARK:NEUTRAL.muted):NEUTRAL.muted;return <div className="px-4 py-3" style={{borderRight:p.noBorder?'none':'0.5px solid '+NEUTRAL.border}}><div className="mb-1.5" style={{fontSize:9,letterSpacing:'0.15em',color:NEUTRAL.muted,textTransform:'uppercase'}}>{p.label}</div><div style={{fontSize:p.large?28:20,fontWeight:500,lineHeight:1,color:p.color||NEUTRAL.ink}}>{p.value}</div>{(p.sub||p.yoy)&&<div className="mt-1.5 flex items-baseline gap-2">{p.sub&&<span style={{fontSize:11,color:NEUTRAL.muted}}>{p.sub}</span>}{p.yoy&&<span style={{fontSize:11,color:yoyColor,fontWeight:500}}>{p.yoy}</span>}</div>}</div>}
 
 
@@ -663,8 +663,8 @@ export default function Dashboard(){
   var[sI,sSI]=useState(false);var[csv,sCsv]=useState('');var[iR,sIR]=useState(null);
   var[tab,sTab]=useState('overview');var[yr,sYr]=useState('All');var[iRW,sIRW]=useState(true);
   var[sR,sSR]=useState(null);var[sP,sSP]=useState(null);var[sVe,sSVe]=useState(null);var[sCo,sSCo]=useState(null);var[sDe,sSDe]=useState(null);var[sTg,sSTg]=useState(null);var[sDir,sSDir]=useState(null);var[ySort,sYSort]=useState("dateNew");var[sGenre,sSGenre]=useState(null);var[sCountry,sSCountry]=useState(null);var[sCast,sSCast]=useState(null);
-  var[selHM,sSelHM]=useState(null);var[isoYrs,sIsoYrs]=useState([]);
-  var[quadSet,sQuadSet]=useState('genre');var[pop,sPop]=useState('rated');var[quadQ,sQuadQ]=useState('');var[revOpen,sRevOpen]=useState(false);var[heartDir,sHeartDir]=useState('all');
+  var[selHM,sSelHM]=useState(null);var[hovM,sHovM]=useState(null);var[isoYrs,sIsoYrs]=useState([]);
+  var[quadSet,sQuadSet]=useState('genre');var[pop,sPop]=useState('logged');var[quadQ,sQuadQ]=useState('');var[revOpen,sRevOpen]=useState(false);var[heartDir,sHeartDir]=useState('all');
   var[tagSearch,sTagSearch]=useState('');var[tagSel,sTagSel]=useState({});var[bulkCat,sBulkCat]=useState('');
   var[costEs,sCostEs]=useState(null);var[showNoPrice,sShowNoPrice]=useState(false);var[topAsList,sTopAsList]=useState(false);var[costYr,sCostYr]=useState('All');var[dateFrom,sDateFrom]=useState('');var[dateTo,sDateTo]=useState('');
   var[isAdmin,sIsAdmin]=useState(false);var[showPwModal,sShowPwModal]=useState(false);var[pwEmail,sPwEmail]=useState('');var[pwInput,sPwInput]=useState('');var[pwErr,sPwErr]=useState('');var[pwBusy,sPwBusy]=useState(false);
@@ -825,7 +825,6 @@ export default function Dashboard(){
   var ef=useMemo(function(){var d=yr==='All'?all:all.filter(function(e){return e.date.indexOf(yr)===0});if(dateFrom)d=d.filter(function(e){return e.date>=dateFrom});if(dateTo)d=d.filter(function(e){return e.date<=dateTo});if(!iRW)d=d.filter(function(e){return!e.rewatch});return d},[all,yr,iRW,dateFrom,dateTo]);
   var ea=useMemo(function(){return iRW?all:all.filter(function(e){return!e.rewatch})},[all,iRW]);
   var dq=useMemo(function(){return calcDQ(all,fullReg,subscriptions)},[all,fullReg,subscriptions]);
-  var streaks=useMemo(function(){return calcStreaks(ef)},[ef]);
   var isT=useCallback(function(e){return gP(e.tags,fullReg)==='Theater'||gV(e.tags,fullReg)!==null},[fullReg]);
 
   // ============================================================
@@ -956,6 +955,23 @@ export default function Dashboard(){
   var loggedAvg=useMemo(function(){var r=efOnce.filter(function(e){return e.rating!==null});
     return r.length?r.reduce(function(s,e){return s+e.rating},0)/r.length:0},[efOnce]);
   var stats=useMemo(function(){var f=ef;return{total:f.length,th:f.filter(isT).length,rw:f.filter(function(e){return e.rewatch}).length,fo:f.filter(function(e){return e.tags.indexOf('foreign')!==-1}).length,fr:f.filter(function(e){return gC(e.tags,fullReg).length>0}).length}},[ef,fullReg,isT]);
+  // The all-time shares behind the hero meters' ticks. Same rewatch rule as the card (ea), so
+  // the tick and the fill always divide by the same kind of base. Only drawn when a year or a
+  // range narrows the card; on the whole diary the fill already is the all-time figure.
+  var statsAll=useMemo(function(){var f=ea,n=f.length||1;return{th:f.filter(isT).length/n*100,rw:f.filter(function(e){return e.rewatch}).length/n*100,fo:f.filter(function(e){return e.tags.indexOf('foreign')!==-1}).length/n*100,alone:f.filter(function(e){return gC(e.tags,fullReg).length===0}).length/n*100}},[ea,fullReg,isT]);
+  // Films per month for the hero's strip. A single year runs January to December (stopping at
+  // the current month for the year in progress); anything else runs from the first logged month
+  // to the last, empty months included, so a gap shows as a gap.
+  var heroMonths=useMemo(function(){
+    var c={};ef.forEach(function(e){var k=e.date.slice(0,7);c[k]=(c[k]||0)+1});
+    var keys=Object.keys(c).sort();if(!keys.length)return{bars:[],max:1};
+    var from,to;
+    if(yr!=='All'&&!dateFrom&&!dateTo){from=yr+'-01';var now=getNowYM();to=now.slice(0,4)===yr?now:yr+'-12'}
+    else{from=keys[0];to=keys[keys.length-1]}
+    var bars=[],y=parseInt(from.slice(0,4)),m=parseInt(from.slice(5,7));
+    while(true){var k=y+'-'+String(m).padStart(2,'0');if(k>to)break;bars.push({k:k,n:c[k]||0,l:MS[m-1]+' '+y});m++;if(m>12){m=1;y++}}
+    return{bars:bars,max:Math.max.apply(null,bars.map(function(b){return b.n}).concat([1]))};
+  },[ef,yr,dateFrom,dateTo]);
   // One delta, because one is displayed: the hero's "-37 since last year". This used to compute
   // six -- average rating, theater share, friend share, rewatch share, foreign share -- and show
   // none to five of them, depending on which summary tiles existed that week. Whatever is not on
@@ -964,8 +980,6 @@ export default function Dashboard(){
   // Null for "All" (nothing to compare against) and when the previous year has no rows at all.
   var yoy=useMemo(function(){if(yr==='All')return null;var py=String(parseInt(yr)-1),pv=all.filter(function(e){return e.date.indexOf(py)===0});if(!pv.length)return null;if(!iRW)pv=pv.filter(function(e){return!e.rewatch});var pN=pv.length,cN=ef.length;if(!pN||!cN)return null;return{films:cN-pN}},[yr,ef,all,iRW]);
   var binge=useMemo(function(){var dt=Array.from(new Set(ef.map(function(e){return e.date}))).sort();if(dt.length<2)return{streak:1,range:dt[0]||'N/A'};var ms=1,cs=1,mi=0,ci=0;for(var i=1;i<dt.length;i++){var d=Math.round((new Date(dt[i])-new Date(dt[i-1]))/864e5);if(d===1){cs++;if(cs>ms){ms=cs;mi=ci}}else{cs=1;ci=i}}var sd=dt.slice(mi,mi+ms),s0=sd[0].split('-').map(Number),sL=sd[sd.length-1].split('-').map(Number);var r;if(ms===1)r=MF[s0[1]-1]+' '+s0[2]+', '+s0[0];else if(s0[0]===sL[0]&&s0[1]===sL[1])r=MF[s0[1]-1]+' '+s0[2]+'\u2013'+sL[2]+', '+s0[0];else r=MS[s0[1]-1]+' '+s0[2]+' \u2013 '+MS[sL[1]-1]+' '+sL[2]+', '+s0[0];return{streak:ms,range:r}},[ef]);
-  var busiest=useMemo(function(){var c={};ef.forEach(function(e){c[e.date]=(c[e.date]||0)+1});var en=Object.entries(c).sort(function(a,b){return b[1]-a[1]});if(!en.length)return{count:0,fmt:'N/A',films:[]};var d=en[0][0],n=en[0][1],p=d.split('-').map(Number);return{count:n,fmt:MF[p[1]-1]+' '+p[2]+', '+p[0],films:ef.filter(function(e){return e.date===d}).map(function(e){return e.name})}},[ef]);
-  var hmData=useMemo(function(){var yy=Array.from(new Set(ea.map(function(e){return e.date.slice(0,4)}))).sort(),g={};yy.forEach(function(y){g[y]=Array(12).fill(0)});ea.forEach(function(e){var y=e.date.slice(0,4),m=parseInt(e.date.slice(5,7))-1;if(g[y])g[y][m]++});return{years:yy,grid:g,max:Math.max.apply(null,Object.values(g).map(function(a){return Math.max.apply(null,a)}).concat([1]))}},[ea]);
   var hmFilms=useMemo(function(){if(!selHM)return[];return ea.filter(function(e){return e.date.slice(0,4)===selHM.yr&&parseInt(e.date.slice(5,7))===selHM.mo+1})},[ea,selHM]);
   var cumData=useMemo(function(){var yy=Array.from(new Set(ea.map(function(e){return parseInt(e.date.slice(0,4))}))).sort(function(a,b){return a-b}),last={},first={};ea.forEach(function(e){var y=parseInt(e.date.slice(0,4)),m=parseInt(e.date.slice(5,7));last[y]=Math.max(last[y]||0,m);first[y]=Math.min(first[y]||13,m)});var rows=[];for(var m=1;m<=12;m++){var row={month:MS[m-1]};yy.forEach(function(y){row[y]=m<(first[y]||1)||m>(last[y]||12)?null:ea.filter(function(e){return parseInt(e.date.slice(0,4))===y&&parseInt(e.date.slice(5,7))<=m}).length});rows.push(row)}return{data:rows,years:yy}},[ea]);
   // One bar per FILM at its current rating, not one per rating you ever typed. Counting rows
@@ -995,6 +1009,39 @@ export default function Dashboard(){
     return{rows:rows,max:max,base:base,untagged:efOnce.length-tagged};
   },[tagD,statsOnce,efOnce,tasteTags]);
   var gMeta=function(e){var k=e.name+"|||"+e.year;if(filmMeta[k])return filmMeta[k];var nk=e.name.replace(/[\u2018\u2019\u0060\u00B4]/g,"'")+"|||"+e.year;if(filmMeta[nk])return filmMeta[nk];for(var key in filmMeta){if(key.split("|||")[1]===String(e.year)&&key.split("|||")[0].replace(/[\u2018\u2019\u0060\u00B4]/g,"'")===nk.split("|||")[0])return filmMeta[key]}return null};
+  // What sits behind each hero figure, ranked, for the meters' hover cards. Counts are watches,
+  // like the figures themselves. A film seen with two friends counts once for each of them, so
+  // the friends list can add up to more than the "With friends" figure.
+  //
+  // Foreign is the manual 'foreign' tag: a main language other than English. Its card ranks
+  // original_language from TMDB; rows enriched before that column existed have none, and until
+  // they are backfilled the card falls back to production country and labels itself that way.
+  var heroBreak=useMemo(function(){
+    var rank=function(f,keysOf){var c={};f.forEach(function(e){keysOf(e).forEach(function(k){if(k)c[k]=(c[k]||0)+1})});
+      return Object.keys(c).map(function(k){return{name:k,n:c[k]}}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name)})};
+    var dn=function(type){try{var d=new Intl.DisplayNames(['en'],{type:type});return function(c){try{return d.of(c)||c}catch{return c}}}catch{return function(c){return c}}};
+    // TMDB's codes are ISO 639-1 with two house exceptions: 'cn' is its own code for Cantonese, and
+    // 'zh' is used for Mandarin. Naming both keeps a Hong Kong film from reading as "Chinese" beside
+    // a mainland one. 'xx' is TMDB for "no spoken language".
+    var lang0=dn('language'),LANG_FIX={cn:'Cantonese',zh:'Mandarin',xx:'No language'};
+    var lang=function(c){return LANG_FIX[c]||lang0(c)},region=dn('region');
+    var fo=ef.filter(function(e){return e.tags.indexOf('foreign')!==-1});
+    var withLang=fo.filter(function(e){var m=gMeta(e);return m&&m.original_language});
+    var byLang=withLang.length>=fo.length*0.9;
+    return{
+      friends:rank(ef,function(e){return gC(e.tags,fullReg)}),
+      venues:rank(ef.filter(isT),function(e){var v=gV(e.tags,fullReg);return[v?getDn(v,fullReg):'Theater, venue untagged']}),
+      foreign:byLang?rank(fo,function(e){var m=gMeta(e);return[m&&m.original_language&&m.original_language!=='en'?lang(m.original_language):m&&m.original_language==='en'?'English (tagged foreign)':'Unknown']})
+        :rank(fo,function(e){var m=gMeta(e);return m&&m.countries?m.countries.split(', ').map(region):['Unknown']}),
+      foreignBy:byLang?'language':'country',
+      // Within a period nearly every rewatch is a single row, so counting them ranks nothing. The
+      // card ranks the films rewatched in the period by how many times each has been seen in all.
+      rewatched:(function(){var seen={};all.forEach(function(e){var k=e.name+'|||'+e.year;seen[k]=(seen[k]||0)+1});var pick={};
+        ef.forEach(function(e){if(e.rewatch)pick[e.name+'|||'+e.year]=e.name});
+        return Object.keys(pick).map(function(k){return{name:pick[k],n:seen[k]}}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name)})})()
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[ef,all,fullReg,isT,filmMeta]);
   // "Favourite" needs a floor: 426 of 585 directors appear exactly once, so a
   // rating-sorted list without a threshold is topped by single-film flukes.
   // Runtime is the exception: hours are hours. You really did sit through Rango five times,
@@ -1601,6 +1648,13 @@ export default function Dashboard(){
     {['overview','yesmine','taste'].indexOf(tab)!==-1&&<div className="flex flex-wrap items-center gap-3 mb-6">
       <div className="flex gap-1 flex-wrap">{yrs.map(function(y){var active=yr===y;return <button key={y} onClick={function(){sYr(y);cls()}} style={active?{padding:'4px 10px',fontSize:11,fontWeight:500,color:T.chartTextColor||NEUTRAL.ink,background:T.primary,border:'0.5px solid '+T.primary,borderRadius:4}:{padding:'4px 10px',fontSize:11,color:N.muted,background:'transparent',border:'0.5px solid '+N.border,borderRadius:4}}>{y}</button>})}</div>
       <button onClick={function(){sIRW(function(v){return!v});cls()}} style={iRW?{padding:'4px 10px',fontSize:11,color:N.muted,background:'transparent',border:'0.5px solid '+N.border,borderRadius:4}:{padding:'4px 10px',fontSize:11,fontWeight:500,color:N.paper,background:T.primary,border:'0.5px solid '+T.primary,borderRadius:4}}>{iRW?'Excl. rewatches':'Incl. rewatches'}</button>
+      {/* Logged is the one way this dashboard counts films. Rated-only films are an opt-in, on the
+          Ratings tab alone, and only over the whole diary: a year or a range selects by watch date,
+          which they do not have, so the chip is not offered there rather than offered and inert. */}
+      {tab==='taste'&&wholeDiary&&unloggedRated.length>0&&<button onClick={function(){sPop(function(v){return v==='rated'?'logged':'rated'})}}
+        title={'Add the '+unloggedRated.length+' films rated on Letterboxd but never logged in the diary'}
+        style={pop==='rated'?{padding:'4px 10px',fontSize:11,fontWeight:500,color:N.paper,background:T.primary,border:'0.5px solid '+T.primary,borderRadius:4}:{padding:'4px 10px',fontSize:11,color:N.muted,background:'transparent',border:'0.5px dashed '+N.borderStrong,borderRadius:4}}>
+        {pop==='rated'?'\u2713 ':'+ '}{unloggedRated.length} rated, never logged</button>}
       <div className="flex items-center gap-1"><input type="date" style={Object.assign({},inputStyle,{fontSize:11,padding:'4px 6px'})} value={dateFrom} onChange={function(e){sDateFrom(e.target.value)}}/><span className="text-xs" style={{color:N.mutedSoft}}>{"\u2192"}</span><input type="date" style={Object.assign({},inputStyle,{fontSize:11,padding:'4px 6px'})} value={dateTo} onChange={function(e){sDateTo(e.target.value)}}/>{(dateFrom||dateTo)&&<button onClick={function(){sDateFrom('');sDateTo('')}} className="text-xs" style={{color:N.muted}}>{"\u2715"}</button>}</div>
     </div>}
 
@@ -1632,54 +1686,73 @@ export default function Dashboard(){
             <div className="flex-1 text-center">
             <div style={{fontSize:10,letterSpacing:'0.22em',color:heroDescriptorC,textTransform:'uppercase',marginBottom:4,fontFamily:fontLabel}}>{copyHeroLabel}{yr==='All'?' \u00b7 all time':' \u00b7 '+yr}</div>
             <div style={{fontSize:'clamp(54px, 7vw, 88px)',lineHeight:1,fontWeight:600,color:heroMetricC,letterSpacing:'-0.035em',fontFamily:fontOf(FIGURE_FONT),fontVariantNumeric:'tabular-nums',textShadow:T.glow?'0 0 24px '+T.glow+'66, 0 0 48px '+T.glow+'33':'none'}}>{stats.total}</div>
-            {yoy&&yoy.films!=null&&<div style={{fontSize:12,color:heroSubC,fontFamily:fontLabel,marginTop:5}}>{copyHeroSuffix}</div>}
+            {/* Hours is the headline in another unit, so it is the headline's subtitle rather than a
+                tile of its own. Days makes it something you can picture. Films with no runtime in
+                film_metadata sit out; the hover note says how many and gives the average. */}
+            {dirStats.totalH>0&&<div title={(dirStats.avgRun?hm(dirStats.avgRun)+' average · ':'')+dirStats.rtCount+' of '+dirStats.rtTotal+' watches have a runtime'+(dirStats.rtTotal>dirStats.rtCount?'; the other '+(dirStats.rtTotal-dirStats.rtCount)+' are left out':'')}
+              style={{fontSize:12.5,color:heroSubC,fontFamily:fontLabel,marginTop:8,fontVariantNumeric:'tabular-nums'}}>
+              {dirStats.totalH.toLocaleString()} hours {'·'} {Math.round(dirStats.totalH/24)} days of film</div>}
+            {yoy&&yoy.films!=null&&<div style={{fontSize:12,color:heroSubC,fontFamily:fontLabel,marginTop:3,opacity:0.8}}>{copyHeroSuffix}</div>}
             </div>
           </div>
-          {/* The supporting figures live INSIDE the frame rather than beside it. Every one
-              answers the same question as the headline — how much, how often, how densely — so
-              the card holds one idea instead of framing a number and some neighbours. This is
-              what stops a full-width card reading as empty; padding never could. */}
-          <div className="md:col-span-3 grid grid-cols-3 gap-x-5 gap-y-4">
-            {/* Hours carries the average beneath it. Both count every watch, so the total is
-                the average times the number of watches -- a per-film average under a per-watch
-                total would not add up. Films with no runtime in film_metadata sit out of both;
-                the hover note says how many, so a gap in the metadata cannot pass for a
-                shorter film. Right now that is 4 of 843. */}
-            {[['Hours',dirStats.totalH>0?dirStats.totalH.toLocaleString()+'h':'\u2014',
-                dirStats.avgRun?hm(dirStats.avgRun)+' average':'',
-                dirStats.rtCount?dirStats.rtCount+' of '+dirStats.rtTotal+' watches have a runtime'+(dirStats.rtTotal>dirStats.rtCount?'; the other '+(dirStats.rtTotal-dirStats.rtCount)+' are left out':''):''],
-              /* These two briefly carried a "+8pp" change against the previous year. Removed on
-                 request: the headline keeps its own "-37 since last year", and that is the whole
-                 of the year-over-year story on this card now.
-
-                 If it ever comes back, note the tile's share and the delta must divide by the same
-                 base -- stats.total, i.e. watches -- or the badge contradicts the number it sits
-                 beside. A JS comment, not {a JSX one}: inside this array literal braces would
-                 parse as an empty object and become a seventh tile. */
-              ['Rewatches',stats.rw||'\u2014',stats.total?Math.round((stats.rw/stats.total)*100)+'% of watches':''],
-              ['Foreign',stats.fo||'\u2014',stats.total?Math.round((stats.fo/stats.total)*100)+'% of watches':''],
-              ['Longest binge',binge.streak+' days',binge.range],
-              ['Longest streak',streaks.longest+' weeks',streaks.lwr],
-              ['Most in a day',busiest.count+' films',busiest.fmt]
-            ].map(function(row,i){return <div key={i} title={row[3]||undefined}>
-              <div style={{fontSize:9.5,letterSpacing:'0.14em',color:heroDescriptorC,textTransform:'uppercase',marginBottom:4,fontWeight:500}}>{row[0]}</div>
-              <div style={{fontSize:22,fontWeight:600,color:heroMetricC,letterSpacing:'-0.01em',lineHeight:1.1,fontFamily:fontOf(FIGURE_FONT),fontVariantNumeric:'tabular-nums'}}>{row[1]}</div>
-              {row[2]?<div style={{fontSize:10.5,color:heroSubC,marginTop:3,fontFamily:fontOf('sans'),overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{row[2]}</div>:null}
-            </div>})}
+          {/* The viewing profile: four shares of the same watches on one 0-100% scale, so they
+              compare at a glance. "With friends" means at least one companion tag, Yesmine
+              included. With a year or a range selected each bar carries a tick at its all-time
+              share, and a key under the row says so. Rewatches has no tick while rewatches are
+              excluded: the share is zero by construction, not by habit. Each figure opens a ranked
+              card on hover (or tap) with what is behind it. */}
+          <div className="md:col-span-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-5">
+            {[{label:'With friends',count:stats.fr,base:100-statsAll.alone,title:'Who with',rows:heroBreak.friends},
+              {label:'Theater',count:stats.th,base:statsAll.th,title:'Which theaters',rows:heroBreak.venues},
+              {label:'Foreign',count:stats.fo,base:statsAll.fo,title:heroBreak.foreignBy==='language'?'Which languages':'Which countries',rows:heroBreak.foreign},
+              {label:'Rewatches',count:stats.rw,base:iRW?statsAll.rw:null,title:'Most rewatched',rows:heroBreak.rewatched}
+            ].map(function(m){return <HeroMeter key={m.label} label={m.label} count={m.count} total={stats.total} title={m.title} breakdown={m.rows}
+              base={wholeDiary?null:m.base}
+              cLabel={heroDescriptorC} cMetric={heroMetricC} cSub={heroSubC} cFill={T.primary}
+              cTrack={'color-mix(in srgb, '+heroDescriptorC+' 28%, transparent)'}/>})}
+          </div>
+          {!wholeDiary&&<div className="flex items-center gap-1.5 mt-3" style={{fontSize:10,color:heroDescriptorC}}>
+            <span style={{display:'inline-block',width:2,height:10,borderRadius:1,background:heroMetricC}}/>
+            <span>your all-time average</span>
+          </div>}
           </div>
         </div>
+        {/* The card's one picture: films per month over whatever the filters select. Every bar
+            sits at one strength -- no month is singled out. Hovering a bar raises it and prints its
+            count above it, with the month named in the axis row; clicking opens its films below the
+            card. That is the job the viewing calendar used to do, which is why it is gone. The
+            longest binge rides along as a footnote -- a fun fact, not a KPI. */}
+        {heroMonths.bars.length>1&&<div className="mt-5 pt-4" style={{position:'relative',zIndex:1,borderTop:'0.5px solid color-mix(in srgb, '+heroDescriptorC+' 25%, transparent)'}}>
+          <div className="flex items-baseline justify-between mb-1 gap-4 flex-wrap">
+            <div style={{fontSize:9.5,letterSpacing:'0.14em',color:heroDescriptorC,textTransform:'uppercase',fontWeight:500}}>Films per month <span style={{textTransform:'none',letterSpacing:0,fontWeight:400,fontStyle:'italic',opacity:0.8}}>{'·'} click a month for its films</span></div>
+            <div style={{fontSize:10.5,color:heroSubC}}>Longest binge <span style={{color:heroMetricC,fontWeight:600}}>{binge.streak} days</span> {'·'} {binge.range}</div>
+          </div>
+          <div className="flex items-end" onMouseLeave={function(){sHovM(null)}} style={{height:56,paddingTop:16,gap:heroMonths.bars.length>40?2:4}}>
+            {heroMonths.bars.map(function(b){
+              var sel=selHM&&(selHM.yr+'-'+String(selHM.mo+1).padStart(2,'0'))===b.k,on=hovM===b.k||sel,h=b.n?Math.max(b.n/heroMonths.max*100,6):0;
+              return <div key={b.k} onMouseEnter={function(){sHovM(b.k)}}
+                onClick={function(){if(!b.n)return;sSelHM(sel?null:{yr:b.k.slice(0,4),mo:parseInt(b.k.slice(5,7))-1})}}
+                style={{flex:1,minWidth:2,height:'100%',position:'relative',display:'flex',alignItems:'flex-end',cursor:b.n?'pointer':'default'}}>
+                {hovM===b.k&&<div style={{position:'absolute',left:'50%',transform:'translateX(-50%)',bottom:'calc('+h+'% + 3px)',fontSize:10.5,fontWeight:600,color:heroMetricC,fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap',pointerEvents:'none'}}>{b.n}</div>}
+                <div style={{width:'100%',height:b.n?h+'%':2,background:b.n?T.primary:'color-mix(in srgb, '+heroDescriptorC+' 25%, transparent)',opacity:b.n?(on?1:0.55):1,borderRadius:2,outline:sel?'1px solid '+heroMetricC:'none',transition:'opacity 120ms'}}/>
+              </div>})}
+          </div>
+          {/* The hovered month is named directly under its bar. The end labels give way when it
+              would land on top of them, and near an edge the name anchors to that edge instead of
+              centring, so it never spills out of the card. */}
+          {(function(){var bs=heroMonths.bars,n=bs.length,hi=-1;for(var i=0;i<n;i++)if(bs[i].k===hovM)hi=i;
+            var pos=hi<0?0:(hi+0.5)/n*100,nearL=hi>=0&&pos<12,nearR=hi>=0&&pos>88;
+            return <div className="relative mt-1" style={{height:14,fontSize:9.5,color:heroDescriptorC,fontVariantNumeric:'tabular-nums'}}>
+              {!nearL&&<span style={{position:'absolute',left:0}}>{bs[0].l}</span>}
+              {!nearR&&<span style={{position:'absolute',right:0}}>{bs[n-1].l}</span>}
+              {hi>=0&&<span style={{position:'absolute',whiteSpace:'nowrap',color:heroMetricC,fontWeight:500,
+                left:nearR?'auto':(nearL?Math.max(0,pos-3)+'%':pos+'%'),right:nearR?Math.max(0,100-pos-3)+'%':'auto',
+                transform:nearL||nearR?'none':'translateX(-50%)'}}>{bs[hi].l}</span>}
+            </div>})()}
+        </div>}
       </div>
-
-      {/* HEATMAP */}
-      <div>
-        <SectionHead T={N} title="The viewing calendar" aside={<span className="text-xs" style={{color:N.mutedSoft,fontStyle:'italic'}}>click a cell for its films</span>}/>
-        <div className="overflow-x-auto"><div style={{minWidth:380}}>
-          <div className="flex items-center mb-1"><div style={{width:36}}/>{MS.map(function(m,i){return <div key={i} className="flex-1 text-center" style={{fontSize:10,color:N.muted,letterSpacing:'0.05em'}}>{m}</div>})}</div>
-          {hmData.years.map(function(y){var isCurrentYr=yr===y;return <div key={y} className="flex items-center gap-1 mb-1" style={isCurrentYr?{outline:'1px solid '+T.primary,borderRadius:4,padding:'1px'}:{}}><div style={{width:36,fontSize:10,color:N.muted,textAlign:'right',paddingRight:8}}>{y}</div>{hmData.grid[y].map(function(c,m){var iS=selHM&&selHM.yr===y&&selHM.mo===m;var bgColor=hmColor(c,hmData.max);return <div key={m} onClick={function(){sSelHM(c>0?(iS?null:{yr:y,mo:m}):null)}} className={'flex-1 flex items-center justify-center '+(c>0?'cursor-pointer':'')} style={{height:26,background:bgColor,color:c>0?textOn(bgColor):'transparent',borderRadius:4,outline:iS?'1.5px solid '+N.ink:'none'}}><span style={{fontSize:10,fontWeight:500}}>{c>0?c:''}</span></div>})}</div>})}
-        </div></div>
-        {selHM&&<FilmList T={N} title={MF[selHM.mo]+' '+selHM.yr} films={hmFilms} onClose={function(){sSelHM(null)}}/>}
-
-      </div>
+      {selHM&&<FilmList T={N} title={MF[selHM.mo]+' '+selHM.yr} films={hmFilms} onClose={function(){sSelHM(null)}}/>}
 
       {/* CUMULATIVE */}
       <div>
@@ -1798,26 +1871,11 @@ export default function Dashboard(){
 
     {/* ===== TASTE ===== */}
     {tab==='taste'&&<div className="space-y-6">
-      {/* Which films the taste panels count. Rated brings in the 188 with a rating and no diary
-          row; logged is the diary's own shape. Only the panels that can answer both follow it —
-          the tag comparator, Second thoughts and the map's Friends, Platforms and Theaters sets
-          need a diary row whatever this says. */}
-      <div className="flex items-center gap-2 flex-wrap">
-        {/* The labels match the captions word for word: press "Rated films" and the distribution
-            reads "937 rated films". "Everything rated" was a sentence fragment on a button and
-            shared no wording with anything it changed. */}
-        {[{k:'rated',l:'Rated films',n:efOnce.length+unloggedRated.length},{k:'logged',l:'Logged films',n:efOnce.length}].map(function(o){
-          var on=pop===o.k,dead=o.k==='rated'&&!wholeDiary;
-          return <button key={o.k} onClick={function(){sPop(o.k)}}
-            title={dead?'A year or a date range selects by watch date, which the unlogged films do not have':''}
-            style={{padding:'4px 10px',fontSize:11,borderRadius:4,cursor:'pointer',fontWeight:on?500:400,
-              opacity:dead?0.45:1,
-              background:on&&!dead?N.surfaceAlt:'transparent',border:'0.5px solid '+(on&&!dead?T.primary:N.border),
-              color:on&&!dead?T.primary:N.muted}}>
-            {o.l} <span style={{color:N.mutedSoft,fontWeight:400}}>{o.n}</span>
-          </button>})}
-        {!wholeDiary&&<span className="text-xs" style={{color:N.mutedSoft,fontStyle:'italic'}}>a year selects by watch date, so only logged films can answer</span>}
-      </div>
+      {/* Which films the taste panels count: the diary, one row per film. The filter bar's
+          "+ rated, never logged" chip widens it to the films rated without a diary row. Only the
+          panels that can answer both follow it -- the tag comparator, Second thoughts and the
+          map's Friends, Platforms and Theaters sets need a diary row whatever the chip says. The
+          panels that compare the two populations (The shelf before the diary) show both always. */}
       {/* The four summary tiles that used to open this tab are gone. Every one of them was
           restated within a screen: the average again in the distribution caption and again as
           the tag baseline, the five-star count as the 5-star bar, the top genre as the map's
