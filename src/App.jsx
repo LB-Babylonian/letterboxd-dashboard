@@ -2050,21 +2050,24 @@ export default function Dashboard(){
           carries the count, the dashed gaps are the finding. Fill now carries the decade's
           average against yours: green above, orange below, deeper the further off. */}
       <Panel kicker="Decades" title={ratFind.dec}
-        aside={<span className="text-xs" style={{color:N.muted}}><span style={{color:VIZ_GOOD}}>above</span> or <span style={{color:VIZ_MARK}}>below</span> your {statsOnce.avg.toFixed(2)}{'★'} average</span>}
-        caption="Width is how many films; the number under each is its average. Click a decade for its films.">
+        aside={<span className="text-xs" style={{color:N.muted}}><span style={{color:VIZ_GOOD}}>above</span>, <span style={{color:VIZ_MARK}}>below</span> or within 0.1 of your {statsOnce.avg.toFixed(2)}{'★'} average</span>}
+        caption="Width is how many films; the coloured figure is the decade's average. Click a decade for its films.">
         <div className="flex gap-1 items-stretch" style={{height:54}}>
           {decRibbon.map(function(d){var on=sDe===d.label,empty=d.Films===0;
-            var diff=d.Avg?d.Avg-statsOnce.avg:0,k=Math.min(1,Math.abs(diff)/0.5);
-            var bg=empty?'transparent':blend(diff>=0?VIZ_GOOD:VIZ_MARK,N.surface,1-(0.18+0.72*k)),fg=textOn(bg);
+            // Every segment is the same neutral fill; only the average is coloured, and only for
+            // direction. Shading the fill by distance turned a faint orange into a brown that read
+            // as a third colour, so the amount is left to the number itself.
+            var diff=d.Avg?d.Avg-statsOnce.avg:0,dc=diff>=0.1?VIZ_GOOD:diff<=-0.1?VIZ_MARK:N.muted;
+            var bg=empty?'transparent':N.surfaceAlt,fg=N.ink;
             return <div key={d.dec} onClick={function(){if(!empty){sSDe(on?null:d.label);sSTg(null)}}}
               title={empty?d.label+' — nothing watched':d.label+' — '+d.Films+' films, '+d.pct.toFixed(1)+'% of the collection'+(d.Avg?', '+d.Avg.toFixed(2)+'★ ('+(diff>=0?'+':'')+diff.toFixed(2)+')':'')}
               style={{flexGrow:d.Films,flexBasis:0,minWidth:empty?20:36,cursor:empty?'default':'pointer',
                 background:bg,opacity:empty?1:(sDe&&!on?0.3:1),
-                border:empty?'0.5px dashed '+N.borderStrong:'none',borderRadius:4,
+                border:empty?'0.5px dashed '+N.borderStrong:'none',borderBottom:empty?'0.5px dashed '+N.borderStrong:'3px solid '+dc,borderRadius:4,
                 outline:on?'1.5px solid '+N.ink:'none',
                 display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
               {!empty&&<span style={{fontSize:12,fontWeight:600,lineHeight:1,color:fg}}>{d.Films}</span>}
-              {!empty&&d.Avg>0&&<span style={{fontSize:9,marginTop:2,opacity:0.85,color:fg}}>{d.Avg.toFixed(1)}{'★'}</span>}
+              {!empty&&d.Avg>0&&<span style={{fontSize:10,marginTop:3,fontWeight:500,color:dc}}>{d.Avg.toFixed(1)}{'★'}</span>}
             </div>})}
         </div>
         <div className="flex gap-1 mt-1">{decRibbon.map(function(d){var empty=d.Films===0;return <div key={d.dec} className="text-center" style={{flexGrow:d.Films,flexBasis:0,minWidth:empty?20:36,fontSize:9,color:empty?N.mutedSoft:N.muted,whiteSpace:'nowrap',overflow:'hidden'}}>
