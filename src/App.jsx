@@ -219,10 +219,6 @@ var ThemeOrnament=function(p){var T=p.T;var id=T.id;
 
 // Inject CSS animations once
 var ANIM_CSS='@keyframes matrixfall{0%{transform:translateY(-30%)}100%{transform:translateY(140%)}}@keyframes brrain{0%{transform:translateY(-30%)}100%{transform:translateY(120%)}}@keyframes halpulse{0%,100%{opacity:0.85;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}@keyframes trinitybreathe{0%,100%{opacity:0.6}50%{opacity:1}}'
-  // Legend chips: a resting border so they look pressable, and a hover lift. The
-  // active state is set inline (inline wins over these rules, which is intended).
-  +'.yr-chip{display:flex;align-items:center;gap:6px;padding:3px 8px;background:transparent;border:0.5px solid '+NEUTRAL.border+';border-radius:4px;cursor:pointer;transition:background .12s,border-color .12s,opacity .12s}'
-  +'.yr-chip:hover{background:'+NEUTRAL.surfaceAlt+';border-color:'+NEUTRAL.borderStrong+'}'
   +'.lb-link{text-decoration:none;transition:opacity .15s}'
   +'.lb-link:hover{opacity:0.78}';
 
@@ -308,16 +304,6 @@ function textOn(hex){var c=hexToRgb(hex);var L=(0.2126*c.r+0.7152*c.g+0.0722*c.b
 function rCT(r){return(!r||r===0)?NEUTRAL.mutedSoft:VIZ_MARK}
 
 
-// Year -> its own hue, by position among the years actually present (never modulo,
-// never recycled). Past the slot list, grey: a generated hue would assert a
-// relationship the palette cannot vouch for.
-function yC(year,allYears){
-  var y=parseInt(year);if(isNaN(y))return NEUTRAL.muted;
-  var ys=Array.from(new Set((allYears||[]).map(Number).filter(function(n){return!isNaN(n)}))).sort(function(a,b){return a-b});
-  var i=ys.indexOf(y);
-  if(i===-1||i>=VIZ_YEARS.length)return NEUTRAL.muted;
-  return VIZ_YEARS[i];
-}
 
 
 // Stacked series, fixed order.
@@ -333,8 +319,8 @@ var CI_BASE={
 function getNowYM(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 function pCSVL(l){var f=[],c='',q=false;for(var i=0;i<l.length;i++){var ch=l[i];if(ch==='"'){if(q&&i+1<l.length&&l[i+1]==='"'){c+='"';i++}else q=!q}else if(ch===','&&!q){f.push(c);c=''}else c+=ch}f.push(c);return f}
 function fixEnc(s){if(!s)return'';var r=s;try{var P=[['√©','é'],['√®','è'],['√¨','è'],['√ê','ê'],['√†','à'],['√¢','â'],['√Æ','î'],['√ô','ô'],['√ª','û'],['√´','ë'],['√Ø','ï'],['√á','á'],['√ß','ç'],['√±','ñ'],['√ü','ü'],['√Å','Å'],['¬∞','°'],['‚Äì','–'],['‚Äî','—'],['‚Äú','"'],['‚Äù','"'],['‚Äô',"'"],['‚Äò',"'"],['‚Ä¶','…']];for(var i=0;i<P.length;i++){if(r.indexOf(P[i][0])!==-1)r=r.split(P[i][0]).join(P[i][1])}}catch{/* A malformed pair in the table above must not lose the whole string; return it unfixed. */}return r}
-function csvToPipe(raw){try{var cl=fixEnc(raw).replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace(/\r/g,'\n');var lines=cl.split('\n').filter(function(l){return l.trim()});if(lines.length<2)return{pipe:'',w:[],e:['No data rows'],count:0};var hdr=pCSVL(lines[0]).map(function(h){return h.trim().replace(/^\uFEFF/,'')});var hi={};hdr.forEach(function(h,i){hi[h]=i;var lc=h.toLowerCase();if(hi[lc]===undefined)hi[lc]=i});var gi=function(c){if(hi[c]!==undefined)return hi[c];var lc=c.toLowerCase();if(hi[lc]!==undefined)return hi[lc];for(var k in hi){if(k.toLowerCase()===lc)return hi[k]}return undefined};var nI=gi('Name'),yI=gi('Year'),wI=gi('Watched Date'),rI=gi('Rating'),rwI=gi('Rewatch'),tI=gi('Tags');if(nI===undefined||yI===undefined||wI===undefined)return{pipe:'',w:[],e:['Missing columns'],count:0};var ent=[];for(var i=1;i<lines.length;i++){var f=pCSVL(lines[i]);var gf=function(idx){return idx!==undefined&&idx<f.length?(f[idx]||'').trim():''};var nm=gf(nI),yr=gf(yI),wd=gf(wI),rt=gf(rI),rw=gf(rwI),tr=gf(tI);if(!nm||!wd)continue;var tg=tr.split(',').map(function(t){return t.trim().toLowerCase()}).filter(Boolean);ent.push({wd:wd,nm:nm,yr:yr,rt:rt,rw:rw==='Yes'?'R':'',tg:tg.join(',')})}ent.sort(function(a,b){return a.wd<b.wd?-1:a.wd>b.wd?1:0});return{pipe:ent.map(function(e){return e.wd+'|'+e.nm+'|'+e.yr+'|'+e.rt+'|'+e.rw+'|'+e.tg}).join('\n'),w:[],e:[],count:ent.length}}catch(err){return{pipe:'',w:[],e:['Error: '+String(err)],count:0}}}
-function parsePipe(raw){if(!raw||!raw.trim())return[];return raw.trim().split('\n').filter(function(l){return l.trim()}).map(function(l){var p=l.split('|');var tags=p[5]?p[5].split(',').map(function(t){return t.trim()}).filter(Boolean):[];var r=p[3]?p[3].trim():'';return{date:p[0],name:p[1],year:parseInt(p[2]),rating:r&&!isNaN(parseFloat(r))?parseFloat(r):null,rewatch:p[4]==='R',tags:tags}}).filter(function(e){return e.tags.indexOf('series')===-1&&e.tags.indexOf('short')===-1})}
+function csvToPipe(raw){try{var cl=fixEnc(raw).replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace(/\r/g,'\n');var lines=cl.split('\n').filter(function(l){return l.trim()});if(lines.length<2)return{pipe:'',w:[],e:['No data rows'],count:0};var hdr=pCSVL(lines[0]).map(function(h){return h.trim().replace(/^\uFEFF/,'')});var hi={};hdr.forEach(function(h,i){hi[h]=i;var lc=h.toLowerCase();if(hi[lc]===undefined)hi[lc]=i});var gi=function(c){if(hi[c]!==undefined)return hi[c];var lc=c.toLowerCase();if(hi[lc]!==undefined)return hi[lc];for(var k in hi){if(k.toLowerCase()===lc)return hi[k]}return undefined};var nI=gi('Name'),yI=gi('Year'),wI=gi('Watched Date'),rI=gi('Rating'),rwI=gi('Rewatch'),tI=gi('Tags'),uI=gi('Letterboxd URI');if(nI===undefined||yI===undefined||wI===undefined)return{pipe:'',w:[],e:['Missing columns'],count:0};var ent=[];for(var i=1;i<lines.length;i++){var f=pCSVL(lines[i]);var gf=function(idx){return idx!==undefined&&idx<f.length?(f[idx]||'').trim():''};var nm=gf(nI),yr=gf(yI),wd=gf(wI),rt=gf(rI),rw=gf(rwI),tr=gf(tI),uri=gf(uI);if(!nm||!wd)continue;var tg=tr.split(',').map(function(t){return t.trim().toLowerCase()}).filter(Boolean);ent.push({wd:wd,nm:nm,yr:yr,rt:rt,rw:rw==='Yes'?'R':'',tg:tg.join(','),u:uri})}ent.sort(function(a,b){return a.wd<b.wd?-1:a.wd>b.wd?1:0});return{pipe:ent.map(function(e){return e.wd+'|'+e.nm+'|'+e.yr+'|'+e.rt+'|'+e.rw+'|'+e.tg+'|'+e.u}).join('\n'),w:[],e:[],count:ent.length}}catch(err){return{pipe:'',w:[],e:['Error: '+String(err)],count:0}}}
+function parsePipe(raw){if(!raw||!raw.trim())return[];return raw.trim().split('\n').filter(function(l){return l.trim()}).map(function(l){var p=l.split('|');var tags=p[5]?p[5].split(',').map(function(t){return t.trim()}).filter(Boolean):[];var r=p[3]?p[3].trim():'';return{date:p[0],name:p[1],year:parseInt(p[2]),rating:r&&!isNaN(parseFloat(r))?parseFloat(r):null,rewatch:p[4]==='R',tags:tags,uri:(p[6]||'').trim()}}).filter(function(e){return e.tags.indexOf('series')===-1&&e.tags.indexOf('short')===-1})}
 // `hidden` is a real classification, not an absence of one. A tag with no category at all
 // trips the unclassified banner and the forced "Classify tags" screen, and a tag deleted from
 // the registry comes straight back on the next Letterboxd import because the tag still exists
@@ -629,6 +615,29 @@ function Poster(p){
   return <img src={src} alt="" loading="lazy" {...(p.fill?{}:{width:w,height:h})} style={Object.assign({},base,{objectFit:'cover'})}/>;
 }
 
+// A rating as stars, half included: 4.5 -> ★★★★½. Text rather than icons so it takes the
+// theme's colour and font like any other figure.
+function starStr(r){if(r==null)return'';var f=Math.floor(r);return '★'.repeat(f)+(r-f>=0.5?'½':'')}
+
+// A row of poster cards: the Overview's "what" beside the hero's "how much". Fixed-width cards
+// in a row that scrolls sideways when it outgrows the page, so a year with eleven five-star
+// films shows all eleven rather than cutting at an arbitrary eight.
+function PosterRow(p){
+  var w=p.w||104;
+  return <div className="flex gap-3 overflow-x-auto pb-2" style={{scrollbarWidth:'thin'}}>
+    {p.films.map(function(f,i){var Card=f.href?'a':'div';return <Card key={i} className={f.href?'lb-link':undefined} {...(f.href?{href:f.href,target:'_blank',rel:'noopener noreferrer'}:{})} style={{flex:'0 0 auto',width:w,display:'block',color:'inherit',textDecoration:'none'}} title={f.name+' ('+f.year+')'+(f.note?' · '+f.note:'')+(f.href?' · open on Letterboxd':'')}>
+      <div style={{position:'relative'}}>
+        <Poster meta={f.meta} fill={true}/>
+        {f.badge!=null&&<div style={{position:'absolute',top:6,left:6,minWidth:20,height:20,padding:'0 5px',borderRadius:10,background:'rgba(0,0,0,0.72)',color:'#fff',fontSize:10.5,fontWeight:600,display:'flex',alignItems:'center',justifyContent:'center',fontVariantNumeric:'tabular-nums'}}>{f.badge}</div>}
+      </div>
+      <div style={{fontSize:11.5,color:NEUTRAL.ink,marginTop:6,lineHeight:1.3,overflow:'hidden',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical'}}>{f.name}</div>
+      <div className="flex items-baseline justify-between gap-1" style={{marginTop:2,fontSize:10.5}}>
+        <span style={{color:p.accent,letterSpacing:'0.04em'}}>{starStr(f.rating)}</span>
+        {f.sub&&<span style={{color:NEUTRAL.muted,whiteSpace:'nowrap'}}>{f.sub}</span>}
+      </div>
+    </Card>})}
+  </div>}
+
 // DQPanel — Data Quality (all colors derived from theme primary via blend)
 function DQPanel(p){var T=p.T;var d=p.data;if(!d)return null;var c1=T.primary,c2=NEUTRAL.inkSoft;return <div className="p-4" style={{background:NEUTRAL.surface,border:'0.5px solid '+NEUTRAL.border,borderRadius:4}}><SectionHead T={T} title="Data quality"/><div className="space-y-3">{d.nP.length>0&&<div><div className="text-xs mb-1" style={{color:c1}}>Non-sub venue, no price: {d.nP.length}</div><div className="ml-4 max-h-32 overflow-y-auto">{d.nP.map(function(e,i){return <div key={i} className="text-xs" style={{color:NEUTRAL.muted}}>{e.name} ({e.date})</div>})}</div></div>}{d.nRP.length>0&&<div><div className="text-xs mb-1" style={{color:c1}}>Rental, no price: {d.nRP.length}</div><div className="ml-4 max-h-32 overflow-y-auto">{d.nRP.map(function(e,i){return <div key={i} className="text-xs" style={{color:NEUTRAL.muted}}>{e.name} ({e.date})</div>})}</div></div>}{d.nV.length>0&&<div><div className="text-xs mb-1" style={{color:c2}}>Theater tag, no venue: {d.nV.length}</div><div className="ml-4 max-h-32 overflow-y-auto">{d.nV.map(function(e,i){return <div key={i} className="text-xs" style={{color:NEUTRAL.muted}}>{e.name} ({e.date})</div>})}</div></div>}{d.nS.length>0&&<div><div className="text-xs mb-1" style={{color:c2}}>Venue tag, no theater: {d.nS.length}</div><div className="ml-4 max-h-32 overflow-y-auto">{d.nS.map(function(e,i){return <div key={i} className="text-xs" style={{color:NEUTRAL.muted}}>{e.name} ({e.date})</div>})}</div></div>}{d.nV.length===0&&d.nS.length===0&&d.nP.length===0&&d.nRP.length===0&&<div className="text-xs" style={{color:T.primary}}>No pricing issues</div>}</div></div>}
 
@@ -663,7 +672,7 @@ export default function Dashboard(){
   var[sI,sSI]=useState(false);var[csv,sCsv]=useState('');var[iR,sIR]=useState(null);
   var[tab,sTab]=useState('overview');var[yr,sYr]=useState('All');var[iRW,sIRW]=useState(true);
   var[sR,sSR]=useState(null);var[sP,sSP]=useState(null);var[sVe,sSVe]=useState(null);var[sCo,sSCo]=useState(null);var[sDe,sSDe]=useState(null);var[sTg,sSTg]=useState(null);var[sDir,sSDir]=useState(null);var[ySort,sYSort]=useState("dateNew");var[sGenre,sSGenre]=useState(null);var[sCountry,sSCountry]=useState(null);var[sCast,sSCast]=useState(null);
-  var[selHM,sSelHM]=useState(null);var[hovM,sHovM]=useState(null);var[isoYrs,sIsoYrs]=useState([]);
+  var[selHM,sSelHM]=useState(null);var[hovM,sHovM]=useState(null);var[pipeAt,sPipeAt]=useState(null);
   var[quadSet,sQuadSet]=useState('genre');var[pop,sPop]=useState('logged');var[quadQ,sQuadQ]=useState('');var[revOpen,sRevOpen]=useState(false);var[heartDir,sHeartDir]=useState('all');
   var[tagSearch,sTagSearch]=useState('');var[tagSel,sTagSel]=useState({});var[bulkCat,sBulkCat]=useState('');
   var[costEs,sCostEs]=useState(null);var[showNoPrice,sShowNoPrice]=useState(false);var[topAsList,sTopAsList]=useState(false);var[costYr,sCostYr]=useState('All');var[dateFrom,sDateFrom]=useState('');var[dateTo,sDateTo]=useState('');
@@ -682,7 +691,7 @@ export default function Dashboard(){
   var N=Object.assign({},NEUTRAL,{primary:T.primary,secondary:T.primary,glow:T.glow,id:T.id,name:T.name,fonts:{},copy:{},chartTextColor:T.chartTextColor});
   var pickTheme=useCallback(function(id){try{localStorage.setItem('dashboard_theme_explicit',id)}catch{/* Private mode denies the write; the theme still applies, it just will not persist. */}sThemeId(id);sShowPicker(false)},[]);
   var cls=function(){sSR(null);sSP(null);sSVe(null);sSCo(null);sSDe(null);sSTg(null);sSelHM(null);sSDir(null);sSGenre(null);sSCountry(null);sSCast(null)};
-  useEffect(function(){if(CONFIG_ERROR){sLoading(false);return}Promise.all([sb.from('pipe_data').select('data').eq('id',1).single(),sb.from('tag_registry').select('data').eq('id',1).single(),sb.from('subscriptions').select('data').eq('id',1).single(),fetchAllMeta(),sb.from('review_data').select('data').eq('id',1).single(),sb.from('ratings_data').select('data').eq('id',1).single(),sb.from('top50_data').select('*')]).then(function(r){if(r[0].data&&r[0].data.data)sPd(r[0].data.data);if(r[1].data&&r[1].data.data)sReg(r[1].data.data);if(r[2].data&&r[2].data.data&&Array.isArray(r[2].data.data))sSubscriptions(r[2].data.data);if(r[3].data){var fm={};r[3].data.forEach(function(m){fm[m.title+'|||'+m.year]=m});sFilmMeta(fm)}if(r[4].data&&r[4].data.data){var revd=r[4].data.data;if(Array.isArray(revd)){var yr={};revd.forEach(function(x){yr[x.name+'|||'+x.year]=x.yRating});sYRatings(yr)}}if(r[5].data&&r[5].data.data){try{var rd=typeof r[5].data.data==='string'?JSON.parse(r[5].data.data):r[5].data.data;if(Array.isArray(rd))sAllRatings(rd)}catch{/* A corrupt ratings blob leaves ratings empty rather than killing the load. */}}if(r[6].data){sTop50s(r[6].data.map(function(x){return{year:x.list_year,films:x.data}}).sort(function(a,b){return a.year-b.year}))}sLoading(false)}).catch(function(){sLoading(false)})},[]);
+  useEffect(function(){if(CONFIG_ERROR){sLoading(false);return}Promise.all([sb.from('pipe_data').select('data,updated_at').eq('id',1).single(),sb.from('tag_registry').select('data').eq('id',1).single(),sb.from('subscriptions').select('data').eq('id',1).single(),fetchAllMeta(),sb.from('review_data').select('data').eq('id',1).single(),sb.from('ratings_data').select('data').eq('id',1).single(),sb.from('top50_data').select('*')]).then(function(r){if(r[0].data&&r[0].data.data)sPd(r[0].data.data);if(r[0].data&&r[0].data.updated_at)sPipeAt(r[0].data.updated_at);if(r[1].data&&r[1].data.data)sReg(r[1].data.data);if(r[2].data&&r[2].data.data&&Array.isArray(r[2].data.data))sSubscriptions(r[2].data.data);if(r[3].data){var fm={};r[3].data.forEach(function(m){fm[m.title+'|||'+m.year]=m});sFilmMeta(fm)}if(r[4].data&&r[4].data.data){var revd=r[4].data.data;if(Array.isArray(revd)){var yr={};revd.forEach(function(x){yr[x.name+'|||'+x.year]=x.yRating});sYRatings(yr)}}if(r[5].data&&r[5].data.data){try{var rd=typeof r[5].data.data==='string'?JSON.parse(r[5].data.data):r[5].data.data;if(Array.isArray(rd))sAllRatings(rd)}catch{/* A corrupt ratings blob leaves ratings empty rather than killing the load. */}}if(r[6].data){sTop50s(r[6].data.map(function(x){return{year:x.list_year,films:x.data}}).sort(function(a,b){return a.year-b.year}))}sLoading(false)}).catch(function(){sLoading(false)})},[]);
 
   // isAdmin now means "holds a real Supabase session". It used to be a client-side
   // hash compared against a publicly-readable admin_password table, which any
@@ -1307,6 +1316,77 @@ export default function Dashboard(){
     var unlogged=films.filter(function(f){return!logged[normName(f.name)+'|||'+f.year]}).length;
     return{years:yrs,last:last,current:current,gone:gone,total:films.length,unlogged:unlogged};
   },[top50s,all]);
+
+  // Where a poster leads. First the Letterboxd URI from the export: for a diary entry that is the
+  // entry itself, with its rating and review. A film card with no entry of its own takes the latest
+  // of its film's entries. Diaries imported before the URI was kept have none, so until the next
+  // import the film page stands in, through Letterboxd's own redirect from a TMDB id.
+  var uriByFilm=useMemo(function(){var m={};all.forEach(function(e){if(e.uri)m[normName(e.name)+'|||'+e.year]=e.uri});return m},[all]);
+  var lbHref=function(f,own){if(own)return own;var u=uriByFilm[normName(f.name)+'|||'+f.year];if(u)return u;var m=gMeta(f);return m&&m.tmdb_id?'https://letterboxd.com/tmdb/'+m.tmdb_id+'/':null};
+
+  // ===== OVERVIEW: what was watched, and the year's pace =====
+  // Best of the period. Over the whole diary the answer is your own Top 50, which already settles
+  // what 35 five-star films cannot: their order. Over a year or a range it is every film rated 5
+  // there -- 8 to 11 a year, few enough to show them all -- topped up with 4.5 when a period has
+  // fewer than six. Ties sort by Top 50 rank, then by when they were watched.
+  var bestOf=useMemo(function(){
+    var rank={};top50Evo.current.forEach(function(f){rank[normName(f.name)+'|||'+f.year]=f.ranks[top50Evo.last]});
+    var ratingOf={};efOnce.forEach(function(e){ratingOf[normName(e.name)+'|||'+e.year]=e.rating});
+    if(wholeDiary&&top50Evo.current.length){
+      return{kind:'top',films:top50Evo.current.slice(0,10).map(function(f){var k=normName(f.name)+'|||'+f.year;
+        return{name:f.name,year:f.year,meta:gMeta(f),rating:ratingOf[k]!=null?ratingOf[k]:null,badge:f.ranks[top50Evo.last],href:lbHref(f)}})};
+    }
+    var five=efOnce.filter(function(e){return e.rating===5});
+    var pool=five.length>=6?five:five.concat(efOnce.filter(function(e){return e.rating===4.5}));
+    var sorted=pool.slice().sort(function(a,b){
+      if(a.rating!==b.rating)return b.rating-a.rating;
+      var ra=rank[normName(a.name)+'|||'+a.year],rb=rank[normName(b.name)+'|||'+b.year];
+      if(ra!=null||rb!=null)return(ra==null?999:ra)-(rb==null?999:rb);
+      return a.date<b.date?-1:1});
+    return{kind:'rated',fives:five.length,films:sorted.slice(0,12).map(function(e){var k=normName(e.name)+'|||'+e.year;
+      return{name:e.name,year:e.year,meta:gMeta(e),rating:e.rating,badge:rank[k]!=null?rank[k]:null,note:rank[k]!=null?'#'+rank[k]+' in your Top 50':'',href:lbHref(e)}})};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[efOnce,top50Evo,wholeDiary,filmMeta,uriByFilm]);
+
+  // The last ten diary entries, rewatches included -- ten, so the row lines up with the Top 10 under it: what was on lately, whatever the filters say.
+  var recent=useMemo(function(){
+    return all.slice().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}).slice(0,10).map(function(e){
+      var p=e.date.split('-').map(Number);
+      return{name:e.name,year:e.year,meta:gMeta(e),rating:e.rating,sub:MS[p[1]-1]+' '+p[2]+(e.rewatch?' ↻':''),note:e.rewatch?'rewatch':'',href:lbHref(e,e.uri)}});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[all,filmMeta,uriByFilm]);
+
+  // The pace chart's one sentence. The year in focus is the selected one, or the latest under All.
+  // A year in progress is held against every other year at the same calendar date; a finished one
+  // by its total. Only years the diary covers from January are ranked -- 2021 starts in October,
+  // so calling it the slowest would be a fact about the diary, not about you.
+  var pace=useMemo(function(){
+    var ys=cumData.years;if(!ys.length)return null;
+    var fy=yr!=='All'?parseInt(yr):ys[ys.length-1];
+    var now=new Date(),cy=now.getFullYear(),live=fy===cy;
+    var md=live?String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0'):'12-31';
+    var count={},firstM={};
+    ea.forEach(function(e){var y=parseInt(e.date.slice(0,4)),m=parseInt(e.date.slice(5,7));firstM[y]=Math.min(firstM[y]||13,m);if(e.date.slice(5)<=md)count[y]=(count[y]||0)+1});
+    var n=count[fy]||0,prev=count[fy-1];
+    var full=ys.filter(function(y){return firstM[y]===1&&y!==fy&&(y<cy||!live)});
+    var when=live?MF[now.getMonth()]+' '+now.getDate():'the end of the year';
+    var title,sub;
+    if(firstM[fy]>1){title=fy+': the diary starts in '+MF[firstM[fy]-1];sub=n+' films logged that year'}
+    else{
+      // No superlative in a year's first four weeks: three films on January 5th can be 'the fastest
+      // year so far' on the strength of one evening. Until then the title only compares with last year.
+      var early=live&&(now-new Date(cy,0,1))/864e5<28;
+      var slowest=!early&&full.length&&full.every(function(y){return n<(count[y]||0)}),fastest=!early&&full.length&&full.every(function(y){return n>(count[y]||0)});
+      var diff=prev!=null&&firstM[fy-1]===1?n-prev:null;
+      var vs=diff==null?'':diff===0?'level with '+(fy-1):Math.abs(diff)+(diff>0?' ahead of ':' behind ')+(fy-1);
+      if(slowest)title=fy+(live?' is your slowest year so far':' was your quietest year');
+      else if(fastest)title=fy+(live?' is your fastest year so far':' was your busiest year');
+      else title=fy+(live?' is ':' finished ')+(vs||'on '+n+' films');
+      sub=n+' films by '+when+(prev!=null&&firstM[fy-1]===1?', against '+prev+' in '+(fy-1):'');
+    }
+    var lastIdx=-1;cumData.data.forEach(function(r,i){if(r[String(fy)]!=null)lastIdx=i});
+    return{fy:fy,title:title,sub:sub,lastIdx:lastIdx};
+  },[cumData,ea,yr]);
   var tagAllSorted=useMemo(function(){return Object.keys(fullReg).sort(function(a,b){return(allTagCounts[b]||0)-(allTagCounts[a]||0)})},[fullReg,allTagCounts]);
   var tagFiltered=useMemo(function(){return tagAllSorted.filter(function(t){return!tagSearch||t.indexOf(tagSearch.toLowerCase())!==-1})},[tagAllSorted,tagSearch]);
   var tagSelCount=useMemo(function(){return Object.keys(tagSel).filter(function(k){return tagSel[k]}).length},[tagSel]);
@@ -1619,6 +1699,23 @@ export default function Dashboard(){
 
   return(<div style={{background:N.paper,color:N.ink,minHeight:'100vh',fontFeatureSettings:'"ss01","cv01"',fontFamily:fontOf('sans')}} className="px-4 md:px-10 py-6 md:py-10"><style>{ANIM_CSS}</style>{pwModal}{themePickerModal}{drillModal}{costModal}{periodDialog}<div className="max-w-6xl mx-auto">
 
+    {/* PAGE TITLE -- one line, so the page has a top to its hierarchy without giving back the room
+        the old masthead took. The right side says how fresh the data is: when the diary was last
+        imported, and the date of the latest film in it, which is what "up to date" means here. */}
+    {(function(){
+      var lastLog=all.length?all.reduce(function(m,e){return e.date>m?e.date:m},''):null;
+      var fmtD=function(iso){var p=iso.slice(0,10).split('-').map(Number);return MS[p[1]-1]+' '+p[2]+(p[0]!==new Date().getFullYear()?', '+p[0]:'')};
+      var ago=null;if(pipeAt){var d=Math.floor((Date.now()-new Date(pipeAt).getTime())/864e5);ago=d<=0?'today':d===1?'yesterday':d<30?d+' days ago':fmtD(pipeAt)}
+      return <div className="flex items-center justify-between gap-x-4 gap-y-1 flex-wrap mb-4">
+        <a className="lb-link flex items-center gap-3" href="https://letterboxd.com/Rhobz37/" target="_blank" rel="noopener noreferrer" title="Babylonian on Letterboxd" style={{color:"inherit",textDecoration:"none"}}>
+          <Avatar src={AVATAR_SRC} size={40} ring={T.primary}/>
+          <h1 style={{margin:0,fontSize:24,fontWeight:600,letterSpacing:'-0.02em',color:N.ink,fontFamily:fontOf((T.fonts&&T.fonts.title)||'sans'),lineHeight:1.15}}>Babylonian{'’'}s Letterboxd</h1>
+        </a>
+        {(ago||lastLog)&&<div style={{fontSize:11,color:N.muted}} title={pipeAt?'Diary imported '+new Date(pipeAt).toLocaleString():undefined}>
+          {ago&&<span>Updated {ago}</span>}{ago&&lastLog&&<span style={{color:N.mutedSoft}}> {'·'} </span>}{lastLog&&<span>latest film logged {fmtD(lastLog)}</span>}
+        </div>}
+      </div>})()}
+
     {/* NAV — tabs and controls share one row. They were two stacked rows with their own
         borders and margins, costing ~50px before any content for what is a single band of
         chrome. Tabs sit on the border so their active underline meets it; the controls are
@@ -1674,15 +1771,8 @@ export default function Dashboard(){
         </div>}
         <div className="grid md:grid-cols-5 gap-x-8 gap-y-5 items-center" style={{position:'relative',zIndex:1}}>
           <div className="md:col-span-2 flex items-center gap-4">
-            {/* Nudged right at md and up, to sit nearer the headline figure. Not on small
-                screens, where the row has no slack to give. */}
-            <a className="lb-link flex flex-col items-center gap-1.5 md:ml-12" href="https://letterboxd.com/Rhobz37/"
-               target="_blank" rel="noopener noreferrer" title="Babylonian on Letterboxd" style={{flex:'0 0 auto'}}>
-              <Avatar src={AVATAR_SRC} size={72} ring={T.primary}/>
-              <span style={{fontSize:10,letterSpacing:'0.12em',textTransform:'uppercase',color:heroDescriptorC,fontFamily:fontLabel,whiteSpace:'nowrap'}}>Babylonian</span>
-            </a>
-            {/* Centred in the space left of the supporting figures, and larger: the headline
-                number is the one thing on the page that should be visible across a room. */}
+            {/* The headline figure, centred in the space left of the supporting figures. The avatar
+                that stood beside it now sits by the page title, where an identity belongs. */}
             <div className="flex-1 text-center">
             <div style={{fontSize:10,letterSpacing:'0.22em',color:heroDescriptorC,textTransform:'uppercase',marginBottom:4,fontFamily:fontLabel}}>{copyHeroLabel}{yr==='All'?' \u00b7 all time':' \u00b7 '+yr}</div>
             <div style={{fontSize:'clamp(54px, 7vw, 88px)',lineHeight:1,fontWeight:600,color:heroMetricC,letterSpacing:'-0.035em',fontFamily:fontOf(FIGURE_FONT),fontVariantNumeric:'tabular-nums',textShadow:T.glow?'0 0 24px '+T.glow+'66, 0 0 48px '+T.glow+'33':'none'}}>{stats.total}</div>
@@ -1754,20 +1844,45 @@ export default function Dashboard(){
       </div>
       {selHM&&<FilmList T={N} title={MF[selHM.mo]+' '+selHM.yr} films={hmFilms} onClose={function(){sSelHM(null)}}/>}
 
-      {/* CUMULATIVE */}
-      <div>
-        <SectionHead T={N} title="The pace of a year, month by month"/>
+      {/* WHAT WAS WATCHED -- posters, the one thing the numbers above cannot show. Recently watched
+          ignores the filters on purpose (it is "lately", not "in 2024"), so it only shows over the
+          whole diary, where nothing claims otherwise. */}
+      {wholeDiary&&recent.length>0&&<div>
+        <SectionHead T={N} title="Recently watched"/>
+        <PosterRow films={recent} accent={T.primary}/>
+      </div>}
+      {bestOf.films.length>0&&<div>
+        <SectionHead T={N} title={bestOf.kind==='top'?'Your top 10':'Best of '+(yr!=='All'?yr:'this period')}
+          aside={<span className="text-xs" style={{color:N.muted}}>{bestOf.kind==='top'
+            ?'from your Top 50 list, '+top50Evo.last
+            :bestOf.fives+' film'+(bestOf.fives===1?'':'s')+' rated 5★'+(bestOf.films.some(function(f){return f.rating===4.5})?', then 4.5★':'')+(bestOf.films.some(function(f){return f.badge!=null})?' · numbers are Top 50 ranks':'')}</span>}/>
+        <PosterRow films={bestOf.films} accent={T.primary}/>
+      </div>}
+
+      {/* THE PACE OF A YEAR -- one year in the accent colour, the rest in grey for context, and a
+          title that states the answer instead of leaving it to be read off six coloured lines.
+          The year in focus follows the year filter, or is the latest under All. The legend and its
+          year chips are gone: the focus line is labelled at its end, and the tooltip names every
+          year at the month under the cursor. */}
+      {pace&&<div>
+        <SectionHead T={N} title={pace.title} aside={<span className="text-xs" style={{color:N.muted}}>{pace.sub}</span>}/>
         <ResponsiveContainer width="100%" height={260}>
-          <LineChart data={cumData.data}>
-            <CartesianGrid strokeDasharray="3 3" stroke={N.border}/>
-            <XAxis dataKey="month" tick={{fill:N.muted,fontSize:10}}/>
-            <YAxis tick={{fill:N.muted,fontSize:10}}/>
-            <Tooltip content={function(p){return <CTooltip {...p} T={N}/>}}/>
-            {cumData.years.filter(function(y){return isoYrs.length===0||isoYrs.indexOf(String(y))!==-1}).map(function(y){var pick=isoYrs.indexOf(String(y))!==-1;return <Line key={y} type="monotone" dataKey={String(y)} stroke={yC(y,cumData.years)} strokeWidth={pick||(yr!=='All'&&yr===String(y))?2.25:1.25} dot={false} connectNulls={false} opacity={(!pick&&yr!=='All'&&yr!==String(y))?0.25:1}/>})}
+          <LineChart data={cumData.data} margin={{top:8,right:48,bottom:0,left:0}}>
+            <CartesianGrid strokeDasharray="3 3" stroke={N.border} vertical={false}/>
+            <XAxis dataKey="month" tick={{fill:N.muted,fontSize:10}} tickLine={false}/>
+            <YAxis tick={{fill:N.muted,fontSize:10}} width={36} tickLine={false} axisLine={false}/>
+            <Tooltip content={function(p){if(!p.active||!p.payload||!p.payload.length)return null;
+              var rows=p.payload.filter(function(x){return x.value!=null}).sort(function(a,b){return b.value-a.value});
+              return <div style={{background:N.paper,border:'0.5px solid '+N.borderStrong,borderRadius:4,padding:'8px 12px',fontSize:11,minWidth:120}}>
+                <div style={{color:N.ink,fontWeight:500,marginBottom:4}}>By the end of {p.label}</div>
+                {rows.map(function(x){var f=String(x.dataKey)===String(pace.fy);return <div key={x.dataKey} className="flex justify-between gap-4" style={{color:f?T.primary:N.inkSoft,fontWeight:f?600:400,fontVariantNumeric:'tabular-nums'}}><span>{x.dataKey}</span><span>{x.value}</span></div>})}
+              </div>}}/>
+            {cumData.years.filter(function(y){return y!==pace.fy}).map(function(y){return <Line key={y} type="monotone" dataKey={String(y)} stroke={N.borderStrong} strokeWidth={1.25} dot={false} activeDot={{r:3,fill:N.muted,stroke:'none'}} connectNulls={false} isAnimationActive={false}/>})}
+            <Line key={pace.fy} type="monotone" dataKey={String(pace.fy)} stroke={T.primary} strokeWidth={2.75} dot={false} activeDot={{r:4,fill:T.primary,stroke:'none'}} connectNulls={false} isAnimationActive={false}
+              label={function(lp){if(lp.index!==pace.lastIdx||lp.value==null)return null;return <text x={lp.x+8} y={lp.y} dy={4} fill={T.primary} fontSize={11} fontWeight={600}>{pace.fy}</text>}}/>
           </LineChart>
         </ResponsiveContainer>
-        <div className="flex gap-2 flex-wrap mt-2 items-center">{cumData.years.map(function(y){var ys=String(y);var pick=isoYrs.indexOf(ys)!==-1;var dim=isoYrs.length>0&&!pick;return <button key={y} className="yr-chip" onClick={function(){sIsoYrs(function(prev){return prev.indexOf(ys)!==-1?prev.filter(function(x){return x!==ys}):prev.concat([ys])})}} title={pick?'Remove '+ys+' from the comparison':'Show '+ys+' \u2014 click more years to compare them'} style={{opacity:dim?0.45:1,background:pick?N.surfaceAlt:undefined,borderColor:pick?yC(y,cumData.years):undefined}}><div style={{width:14,height:2,background:yC(y,cumData.years),borderRadius:4}}/><span className="text-xs" style={{color:pick?N.ink:N.muted}}>{y}</span></button>})}{isoYrs.length>0?<button onClick={function(){sIsoYrs([])}} className="text-xs px-2 py-0.5" style={{color:N.muted,background:'transparent',border:'0.5px solid '+N.border,borderRadius:4,cursor:'pointer'}}>{'\u2715'} All years</button>:<span className="text-xs" style={{color:N.mutedSoft,fontStyle:'italic'}}>click a year to isolate {'\u00B7'} pick several to compare</span>}</div>
-      </div>
+      </div>}
 
 
     </div>}
