@@ -446,8 +446,7 @@ function HeroMeter(p){
     </div>,document.body)}
   </div>}
 
-// Every Ratings panel: one card, a small kicker naming the chart, a title stating its finding,
-// at most one line of caption. Keeping them identical is what lets the page read as one piece.
+// Every Ratings panel: one card, a title, at most one line of caption (kicker is optional). Keeping them identical is what lets the page read as one piece.
 function Panel(p){return <div className="p-4" style={{background:NEUTRAL.surface,border:'0.5px solid '+NEUTRAL.border,borderRadius:4}}>
   {p.kicker&&<div style={{fontSize:9,letterSpacing:'0.15em',textTransform:'uppercase',color:NEUTRAL.muted,marginBottom:4}}>{p.kicker}</div>}
   <SectionHead title={p.title} count={p.count} aside={p.aside}/>
@@ -1286,34 +1285,13 @@ export default function Dashboard(){
     out.forEach(function(x){x.pct=tot?x.Films/tot*100:0});
     return out;
   },[decD]);
-  // Each Ratings panel is titled with what it shows rather than what it is. Every sentence is
-  // computed, with a threshold below which it falls back to saying there is no clear lean, so a
-  // title never claims a pattern the numbers do not carry.
   var decFill=function(diff){var k=Math.min(1,Math.abs(diff)/0.5);return k<0.1?N.surfaceAlt:blend(diff>0?VIZ_GOOD:VIZ_MARK,N.surfaceAlt,1-k)};
+  // Figures the Ratings asides quote: the never-logged average and the rewatch split.
   var ratFind=useMemo(function(){
-    var star=function(v){return v.toFixed(v%1?1:0)+'★'};
-    var dist='How the ratings fall',mode=null;
-    rDist.forEach(function(b){if(b.count&&(!mode||b.count>mode.count))mode=b});
-    if(mode)dist='Most films land at '+star(parseFloat(mode.rating));
     var oN=0,oS=0;rDist.forEach(function(b){oN+=b.only;oS+=b.only*parseFloat(b.rating)});
-    var wav=function(f){var n=0,t=0;decRibbon.forEach(function(d){if(d.Films&&d.Avg&&f(d.dec)){n+=d.Films;t+=d.Films*d.Avg}});return n>=10?t/n:null};
-    var old=wav(function(d){return d<1990}),nw=wav(function(d){return d>=2000});
-    var dec=old==null||nw==null?'Decade by decade':old-nw>=0.2?'You rate older films higher':nw-old>=0.2?'You rate newer films higher':'Old or new, you rate them alike';
-    var lift=tagLift.rows.filter(function(r){return r.Films>=15&&r.lift>0})[0];
-    var tag=lift?lift.name+' lifts your average most':'What a tag is worth';
-    var up=revisions.up.length,dn=revisions.down.length;
-    var heart=!revisions.rows.length?'Changes of heart':dn>up*1.2?'You get harsher on reflection':up>dn*1.2?'Films grow on you':'Second thoughts cut both ways';
     var rU=0,rD=0,rS=0;revisions.drift.forEach(function(d){if(d.delta>0)rU++;else if(d.delta<0)rD++;else rS++});
-    var rN=rU+rD+rS,rew=rU>rN/2?'A rewatch usually raises the rating':rD>rN/2?'A rewatch usually lowers the rating':rS>rN/2?'A rewatch rarely moves the rating'
-      :rU>=rD*1.5?'Rewatches raise more ratings than they lower':rD>=rU*1.5?'Rewatches lower more ratings than they raise':'Rewatches cut both ways';
-    var gen='Growing more generous?';
-    // First third of the rolling line against the last third: the end points alone swing with
-    // whichever fifty films happen to sit there.
-    if(inflation.data.length>10){var L=inflation.data.length,th=Math.floor(L/3),mn=function(x){return x.reduce(function(t,d){return t+d.avg},0)/x.length};
-      var a=mn(inflation.data.slice(0,th)),z=mn(inflation.data.slice(L-th));
-      gen=z-a>=0.1?'You rate more generously than you used to':a-z>=0.1?'You rate more strictly than you used to':'Your scale has held steady'}
-    return{dist:dist,onlyAvg:oN?oS/oN:null,dec:dec,tag:tag,heart:heart,rew:rew,rU:rU,rD:rD,rS:rS,gen:gen};
-  },[rDist,decRibbon,tagLift,revisions,inflation]);
+    return{onlyAvg:oN?oS/oN:null,rU:rU,rD:rD,rS:rS};
+  },[rDist,revisions]);
   // The list is a snapshot per year, so a film is either on the current one or it fell off.
   // Those are two different things to look at and they now get two tables: the list as it
   // stands, and everything that was on it once. Ordering the departed by when they left, then
@@ -2024,7 +2002,7 @@ export default function Dashboard(){
       {/* DISTRIBUTION. With the "+ rated, never logged" chip on, the films rated without a
           diary row stack on top of the logged ones in a lighter slate -- this is where "The
           shelf before the diary" used to be its own panel. */}
-      <Panel kicker="Rating distribution" title={ratFind.dist}
+      <Panel title="How the ratings fall"
         aside={<span className="text-xs" style={{color:N.muted}}>{statsOnce.rated} {useRated?'rated':'logged'} films {'·'} average <span style={{color:N.ink,fontWeight:500}}>{statsOnce.avg.toFixed(2)}{'★'}</span>{useRated&&ratFind.onlyAvg!=null&&<span> {'·'} never logged {ratFind.onlyAvg.toFixed(2)}{'★'}</span>}</span>}
         caption={useRated?'Bright: logged in the diary. Dim: rated, never logged, mostly watched before the diary began. Click a bar for its films.':'Click a bar for its films.'}>
         <ResponsiveContainer width="100%" height={220}>
@@ -2050,7 +2028,7 @@ export default function Dashboard(){
       {/* DECADES AS A RIBBON -- every decade from the earliest to the latest gets a slot, width
           carries the count, the dashed gaps are the finding. Fill now carries the decade's
           average against yours: green above, orange below, deeper the further off. */}
-      <Panel kicker="Decades" title={ratFind.dec}
+      <Panel title="A century of film, decade by decade"
         aside={<span className="text-xs" style={{color:N.muted}}><span className="inline-flex items-center gap-1.5">{'below'}
           {[-0.5,-0.3,-0.1,0,0.1,0.3,0.5].map(function(v){return <span key={v} title={(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(1)+'\u2605 vs your average'} style={{display:'inline-block',width:14,height:10,borderRadius:2,background:decFill(v)}}/>})}
           {'above your '+statsOnce.avg.toFixed(2)+'\u2605 average'}</span></span>}
@@ -2082,7 +2060,7 @@ export default function Dashboard(){
 
       {/* THE TASTE MAP -- volume on one axis, verdict on the other, the median crosshair
           turning the four corners into four statements. */}
-      <Panel kicker={'Taste map \u00b7 '+quadCfg.l} title="What you watch most, against what you rate highest"
+      <Panel title="The taste map"
         count={quadHit?quadHit.hit.length+' of '+quad.pts.length:quad.pts.length}
         aside={<div className="flex gap-1 flex-wrap items-center">
           <input value={quadQ} onChange={function(e){sQuadQ(e.target.value)}} placeholder="find…" spellCheck={false}
@@ -2121,7 +2099,7 @@ export default function Dashboard(){
       </Panel>
 
       {/* TAGS -- the one set that is not a partition of the collection, so it keeps a table. */}
-      <Panel kicker="Tags" title={ratFind.tag} count={tagLift.rows.length}
+      <Panel title="What a tag is worth" count={tagLift.rows.length}
         aside={<span className="text-xs" style={{color:N.muted}}>logged baseline <span style={{color:N.ink,fontWeight:500}}>{tagLift.base.toFixed(2)}{'★'}</span></span>}
         caption={'Each tag’s average against your overall one. '+tagLift.untagged+' of '+efOnce.length+' films carry no tag, so this describes a minority. Click a tag for its films.'}>
         <div className="space-y-1">
@@ -2158,7 +2136,7 @@ export default function Dashboard(){
         </div>
 
         {/* SLOPE CHART -- direction and distance in one mark, sorted by how far the mind moved. */}
-        {revisions.rows.length>0&&<Panel kicker="Changes of heart" title={ratFind.heart} count={heartRows.length}
+        {revisions.rows.length>0&&<Panel title="Changes of heart" count={heartRows.length}
           aside={<div className="flex gap-1">
             {[{k:'all',l:'Both',c:N.inkSoft},{k:'up',l:'Climbed',c:VIZ_GOOD},{k:'down',l:'Fell',c:VIZ_MARK}].map(function(o){var on=heartDir===o.k;
               return <button key={o.k} onClick={function(){sHeartDir(o.k);sRevOpen(false)}}
@@ -2189,7 +2167,7 @@ export default function Dashboard(){
         </Panel>}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {revisions.pairs.length>2&&<Panel kicker="Rewatches" title={ratFind.rew} count={revisions.drift.length}
+        {revisions.pairs.length>2&&<Panel title="Does a second viewing help?" count={revisions.drift.length}
           aside={<span className="text-xs" style={{color:N.muted}}><span style={{color:VIZ_GOOD}}>{ratFind.rU} up</span> {'·'} {ratFind.rS} same {'·'} <span style={{color:VIZ_MARK}}>{ratFind.rD} down</span></span>}
           caption="First rating across, latest up. Above the diagonal it rose. Bigger dots hold more films.">
           <ResponsiveContainer width="100%" height={240}>
@@ -2206,7 +2184,7 @@ export default function Dashboard(){
           </ResponsiveContainer>
         </Panel>}
 
-        {inflation.data.length>10&&<Panel kicker="Generosity over time" title={ratFind.gen}
+        {inflation.data.length>10&&<Panel title="Growing more generous?"
           aside={<span className="text-xs" style={{color:N.muted}}>mean {inflation.mean.toFixed(2)}{'★'}</span>}
           caption={'Rolling average of the last '+inflation.w+' ratings, in the order logged. Click a point for the '+inflation.w+' behind it.'}>
           <div style={{cursor:'pointer'}}>
