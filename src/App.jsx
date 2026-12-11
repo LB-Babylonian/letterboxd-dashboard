@@ -253,6 +253,9 @@ function blend(hex,paper,f){var a=hexToRgb(hex),b=hexToRgb(paper);return rgbToHe
 // shading by rating restated a number the reader can already see. Letterboxd's own
 // orange (#FF8000, hue 53) at 90% intensity. textOn() puts dark ink on it (6.67:1).
 var VIZ_MARK='#F18027';
+// The one colour for a plain count or score that is neither good nor bad. Green and orange are
+// kept for direction only -- above or below average, climbed or fell -- so they always mean that.
+var VIZ_DATA='#8A9BB0';
 
 // The calendar is the one place colour is the ONLY encoding — there is no length to
 // read — so it keeps a graded ramp, on the same orange hue. Validated as an ordinal
@@ -300,8 +303,6 @@ var MOVE_NEW='#4E90C4';   // blue   — new entry
 // so no single fixed ink serves both ends.
 function textOn(hex){var c=hexToRgb(hex);var L=(0.2126*c.r+0.7152*c.g+0.0722*c.b)/255;return L>0.45?'#14181C':'#FFFFFF'}
 
-// Mark colour for a table row / distribution cell. Unrated stays recessive grey.
-function rCT(r){return(!r||r===0)?NEUTRAL.mutedSoft:VIZ_MARK}
 
 
 
@@ -445,6 +446,14 @@ function HeroMeter(p){
     </div>,document.body)}
   </div>}
 
+// Every Ratings panel: one card, a small kicker naming the chart, a title stating its finding,
+// at most one line of caption. Keeping them identical is what lets the page read as one piece.
+function Panel(p){return <div className="p-4" style={{background:NEUTRAL.surface,border:'0.5px solid '+NEUTRAL.border,borderRadius:4}}>
+  {p.kicker&&<div style={{fontSize:9,letterSpacing:'0.15em',textTransform:'uppercase',color:NEUTRAL.muted,marginBottom:4}}>{p.kicker}</div>}
+  <SectionHead title={p.title} count={p.count} aside={p.aside}/>
+  {p.caption&&<div className="text-xs mb-3" style={{color:NEUTRAL.muted}}>{p.caption}</div>}
+  {p.children}
+</div>}
 function Stat(p){var T=p.T;var yoyColor=p.yoy?(p.yoy.charAt(0)==='+'?T.primary:p.yoy.charAt(0)==='-'?VIZ_MARK:NEUTRAL.muted):NEUTRAL.muted;return <div className="px-4 py-3" style={{borderRight:p.noBorder?'none':'0.5px solid '+NEUTRAL.border}}><div className="mb-1.5" style={{fontSize:9,letterSpacing:'0.15em',color:NEUTRAL.muted,textTransform:'uppercase'}}>{p.label}</div><div style={{fontSize:p.large?28:20,fontWeight:500,lineHeight:1,color:p.color||NEUTRAL.ink}}>{p.value}</div>{(p.sub||p.yoy)&&<div className="mt-1.5 flex items-baseline gap-2">{p.sub&&<span style={{fontSize:11,color:NEUTRAL.muted}}>{p.sub}</span>}{p.yoy&&<span style={{fontSize:11,color:yoyColor,fontWeight:500}}>{p.yoy}</span>}</div>}</div>}
 
 
@@ -673,7 +682,7 @@ export default function Dashboard(){
   var[tab,sTab]=useState('overview');var[yr,sYr]=useState('All');var[iRW,sIRW]=useState(true);
   var[sR,sSR]=useState(null);var[sP,sSP]=useState(null);var[sVe,sSVe]=useState(null);var[sCo,sSCo]=useState(null);var[sDe,sSDe]=useState(null);var[sTg,sSTg]=useState(null);var[sDir,sSDir]=useState(null);var[ySort,sYSort]=useState("dateNew");var[sGenre,sSGenre]=useState(null);var[sCountry,sSCountry]=useState(null);var[sCast,sSCast]=useState(null);
   var[selHM,sSelHM]=useState(null);var[hovM,sHovM]=useState(null);var[pipeAt,sPipeAt]=useState(null);
-  var[quadSet,sQuadSet]=useState('genre');var[pop,sPop]=useState('logged');var[quadQ,sQuadQ]=useState('');var[revOpen,sRevOpen]=useState(false);var[heartDir,sHeartDir]=useState('all');
+  var[quadSet,sQuadSet]=useState('genre');var[pop,sPop]=useState('logged');var[quadQ,sQuadQ]=useState('');var[revOpen,sRevOpen]=useState(false);var[ratSec,sRatSec]=useState('taste');var[heartDir,sHeartDir]=useState('all');
   var[tagSearch,sTagSearch]=useState('');var[tagSel,sTagSel]=useState({});var[bulkCat,sBulkCat]=useState('');
   var[costEs,sCostEs]=useState(null);var[showNoPrice,sShowNoPrice]=useState(false);var[topAsList,sTopAsList]=useState(false);var[costYr,sCostYr]=useState('All');var[dateFrom,sDateFrom]=useState('');var[dateTo,sDateTo]=useState('');
   var[isAdmin,sIsAdmin]=useState(false);var[showPwModal,sShowPwModal]=useState(false);var[pwEmail,sPwEmail]=useState('');var[pwInput,sPwInput]=useState('');var[pwErr,sPwErr]=useState('');var[pwBusy,sPwBusy]=useState(false);
@@ -945,9 +954,6 @@ export default function Dashboard(){
       if(v!==null&&v!==undefined){sum+=v;n++}});
     return n?sum/n:0;
   },[currentRatings]);
-  // The same collapse over the WHOLE diary, ignoring the year filter. The Second thoughts
-  // panels are all-time by design and need a like-for-like baseline to compare against.
-  var allOnce=useMemo(function(){return onceWithCurrent(all)},[all,onceWithCurrent]);
 
   // The rating figures every panel on the Taste tab quotes. Films, not watches: 47 five-star
   // diary rows are 33 films that ever got a 5 and 26 that still hold one, because Rango alone
@@ -994,7 +1000,10 @@ export default function Dashboard(){
   // One bar per FILM at its current rating, not one per rating you ever typed. Counting rows
   // put a rewatched favourite in the 5-star bar five times, which is both a wrong count and a
   // distribution biased towards the films you rewatch -- exactly the ones you already like.
-  var rDist=useMemo(function(){var c={};for(var r=0.5;r<=5;r+=0.5)c[r]=0;efAll.forEach(function(e){if(e.rating!==null)c[e.rating]=(c[e.rating]||0)+1});return Object.entries(c).sort(function(a,b){return parseFloat(a[0])-parseFloat(b[0])}).map(function(x){return{rating:x[0],count:x[1]}})},[efAll]);
+  // logged and only (rated, never logged) are stacked when the chip is on; count is their sum.
+  var rDist=useMemo(function(){var out=[];for(var r=0.5;r<=5;r+=0.5)out.push({rating:String(r),count:0,logged:0,only:0});
+    efAll.forEach(function(e){if(e.rating===null)return;var b=out[Math.round(e.rating*2)-1];if(!b)return;b.count++;if(e.unlogged)b.only++;else b.logged++});
+    return out},[efAll]);
   var selFilms=useMemo(function(){return sR===null?[]:efAll.filter(function(e){return e.rating===sR})},[efAll,sR]);
   // "How much of the 1990s have you seen" is a films question, so the ribbon and the decade
   // tile count films, not watches.
@@ -1171,22 +1180,6 @@ export default function Dashboard(){
   // sorted by size of change; 'all' keeps the by-magnitude order so the biggest movers lead
   // whichever way they went.
   var heartRows=heartDir==='up'?revisions.up:heartDir==='down'?revisions.down:revisions.rows;
-  // Shares rather than counts: the pre-diary shelf is a fraction of the diary's size, so
-  // raw bars would put one distribution flat against the axis.
-  var preDist=useMemo(function(){
-    var buckets=[];for(var r=0.5;r<=5;r+=0.5)buckets.push(r);
-    var dC={},pC={};buckets.forEach(function(r){dC[r]=0;pC[r]=0});
-    // The diary side used each film's FIRST logged rating while the unlogged side used the
-    // current one, so the two bars were measuring different things and the gap was overstated
-    // by 0.05. Both are current ratings now, one row per film, all time.
-    // Each bucket keeps its films so a bar can be opened.
-    var dF={},pF={};buckets.forEach(function(r){dF[r]=[];pF[r]=[]});
-    var dN=0;allOnce.forEach(function(e){if(e.rating!==null&&dC[e.rating]!==undefined){dC[e.rating]++;dN++;dF[e.rating].push(e)}});
-    var pN=0;revisions.preDiary.forEach(function(f){if(pC[f.rating]!==undefined){pC[f.rating]++;pN++;pF[f.rating].push(f)}});
-    var dS=0,pS=0;buckets.forEach(function(r){dS+=r*dC[r];pS+=r*pC[r]});
-    return{data:buckets.map(function(r){return{rating:String(r),logged:dN?dC[r]/dN*100:0,pre:pN?pC[r]/pN*100:0,loggedFilms:dF[r],preFilms:pF[r],loggedN:dC[r],preN:pC[r]}}),
-      diaryN:dN,preN:pN,diaryAvg:dN?dS/dN:0,preAvg:pN?pS/pN:0};
-  },[allOnce,revisions]);
   // Rolling mean over the last 50 rated watches, in diary order. A per-year average hides
   // the shape; 50 is wide enough that one generous week does not move the line.
   var inflation=useMemo(function(){
@@ -1293,6 +1286,33 @@ export default function Dashboard(){
     out.forEach(function(x){x.pct=tot?x.Films/tot*100:0});
     return out;
   },[decD]);
+  // Each Ratings panel is titled with what it shows rather than what it is. Every sentence is
+  // computed, with a threshold below which it falls back to saying there is no clear lean, so a
+  // title never claims a pattern the numbers do not carry.
+  var ratFind=useMemo(function(){
+    var star=function(v){return v.toFixed(v%1?1:0)+'★'};
+    var dist='How the ratings fall',mode=null;
+    rDist.forEach(function(b){if(b.count&&(!mode||b.count>mode.count))mode=b});
+    if(mode)dist='Most films land at '+star(parseFloat(mode.rating));
+    var oN=0,oS=0;rDist.forEach(function(b){oN+=b.only;oS+=b.only*parseFloat(b.rating)});
+    var wav=function(f){var n=0,t=0;decRibbon.forEach(function(d){if(d.Films&&d.Avg&&f(d.dec)){n+=d.Films;t+=d.Films*d.Avg}});return n>=10?t/n:null};
+    var old=wav(function(d){return d<1990}),nw=wav(function(d){return d>=2000});
+    var dec=old==null||nw==null?'Decade by decade':old-nw>=0.2?'You rate older films higher':nw-old>=0.2?'You rate newer films higher':'Old or new, you rate them alike';
+    var lift=tagLift.rows.filter(function(r){return r.Films>=15&&r.lift>0})[0];
+    var tag=lift?lift.name+' lifts your average most':'What a tag is worth';
+    var up=revisions.up.length,dn=revisions.down.length;
+    var heart=!revisions.rows.length?'Changes of heart':dn>up*1.2?'You get harsher on reflection':up>dn*1.2?'Films grow on you':'Second thoughts cut both ways';
+    var rU=0,rD=0,rS=0;revisions.drift.forEach(function(d){if(d.delta>0)rU++;else if(d.delta<0)rD++;else rS++});
+    var rN=rU+rD+rS,rew=rU>rN/2?'A rewatch usually raises the rating':rD>rN/2?'A rewatch usually lowers the rating':rS>rN/2?'A rewatch rarely moves the rating'
+      :rU>=rD*1.5?'Rewatches raise more ratings than they lower':rD>=rU*1.5?'Rewatches lower more ratings than they raise':'Rewatches cut both ways';
+    var gen='Growing more generous?';
+    // First third of the rolling line against the last third: the end points alone swing with
+    // whichever fifty films happen to sit there.
+    if(inflation.data.length>10){var L=inflation.data.length,th=Math.floor(L/3),mn=function(x){return x.reduce(function(t,d){return t+d.avg},0)/x.length};
+      var a=mn(inflation.data.slice(0,th)),z=mn(inflation.data.slice(L-th));
+      gen=z-a>=0.1?'You rate more generously than you used to':a-z>=0.1?'You rate more strictly than you used to':'Your scale has held steady'}
+    return{dist:dist,onlyAvg:oN?oS/oN:null,dec:dec,tag:tag,heart:heart,rew:rew,rU:rU,rD:rD,rS:rS,gen:gen};
+  },[rDist,decRibbon,tagLift,revisions,inflation]);
   // The list is a snapshot per year, so a film is either on the current one or it fell off.
   // Those are two different things to look at and they now get two tables: the list as it
   // stands, and everything that was on it once. Ordering the departed by when they left, then
@@ -1748,7 +1768,7 @@ export default function Dashboard(){
       {/* Logged is the one way this dashboard counts films. Rated-only films are an opt-in, on the
           Ratings tab alone, and only over the whole diary: a year or a range selects by watch date,
           which they do not have, so the chip is not offered there rather than offered and inert. */}
-      {tab==='taste'&&wholeDiary&&unloggedRated.length>0&&<button onClick={function(){sPop(function(v){return v==='rated'?'logged':'rated'})}}
+      {tab==='taste'&&ratSec==='taste'&&wholeDiary&&unloggedRated.length>0&&<button onClick={function(){sPop(function(v){return v==='rated'?'logged':'rated'})}}
         title={'Add the '+unloggedRated.length+' films rated on Letterboxd but never logged in the diary'}
         style={pop==='rated'?{padding:'4px 10px',fontSize:11,fontWeight:500,color:N.paper,background:T.primary,border:'0.5px solid '+T.primary,borderRadius:4}:{padding:'4px 10px',fontSize:11,color:N.muted,background:'transparent',border:'0.5px dashed '+N.borderStrong,borderRadius:4}}>
         {pop==='rated'?'\u2713 ':'+ '}{unloggedRated.length} rated, never logged</button>}
@@ -1986,81 +2006,86 @@ export default function Dashboard(){
 
     {/* ===== TASTE ===== */}
     {tab==='taste'&&<div className="space-y-6">
-      {/* Which films the taste panels count: the diary, one row per film. The filter bar's
-          "+ rated, never logged" chip widens it to the films rated without a diary row. Only the
-          panels that can answer both follow it -- the tag comparator, Second thoughts and the
-          map's Friends, Platforms and Theaters sets need a diary row whatever the chip says. The
-          panels that compare the two populations (The shelf before the diary) show both always. */}
-      {/* The four summary tiles that used to open this tab are gone. Every one of them was
-          restated within a screen: the average again in the distribution caption and again as
-          the tag baseline, the five-star count as the 5-star bar, the top genre as the map's
-          rightmost labelled dot, the top decade as the ribbon's widest segment. The tab opens
-          on the distribution instead. */}
-      {/* RATING DISTRIBUTION — moved from Overview */}
-      <div>
-        <SectionHead T={N} title="How the ratings fall" aside={<span className="text-xs" style={{color:N.muted}}>{statsOnce.rated} {useRated?'rated':'logged'} films {'\u00B7'} average <span style={{color:T.primary,fontWeight:500}}>{statsOnce.avg.toFixed(2)}{'\u2605'}</span> {'\u00B7'} <span style={{fontStyle:'italic',color:N.mutedSoft}}>click a bar for its films</span></span>}/>
-        <ResponsiveContainer width="100%" height={230}>
-          <BarChart data={rDist}>
-            <CartesianGrid strokeDasharray="3 3" stroke={N.border}/>
-            <XAxis dataKey="rating" tick={{fill:N.muted,fontSize:11}}/>
-            <YAxis tick={{fill:N.muted,fontSize:10}}/>
-            <Tooltip content={function(p){return <CTooltip {...p} T={N}/>}}/>
-            <Bar dataKey="count" name="Films" radius={[3,3,0,0]} cursor="pointer" onClick={function(d){sSR(function(p){return p===parseFloat(d.rating)?null:parseFloat(d.rating)})}}>
-              {rDist.map(function(d,i){var r=parseFloat(d.rating),a=sR===r;return <Cell key={i} fill={rCT(r)} fillOpacity={sR!==null&&!a?0.2:0.95} stroke={a?N.ink:'none'} strokeWidth={a?1.5:0}/>})}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-        {sR!==null&&<FilmList T={N} title={sR+'\u2605'} films={selFilms} onClose={function(){sSR(null)}}/>}
+      {/* Two subjects share this tab: what you like, and where your own record disagrees with
+          itself. They used to run as one long scroll with a rule between them; a switch keeps
+          each half short enough to take in. Every panel is the same card (Panel) and colour
+          means one thing: slate for a plain count or score, green and orange for direction. */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="inline-flex" style={{border:'0.5px solid '+N.border,borderRadius:6,padding:2,background:N.surface}}>
+          {[{k:'taste',l:'Your taste'},{k:'second',l:'Second thoughts'}].map(function(o){var on=ratSec===o.k;
+            return <button key={o.k} onClick={function(){sRatSec(o.k)}} style={{padding:'6px 14px',fontSize:12,borderRadius:4,cursor:'pointer',border:'none',
+              fontWeight:on?500:400,background:on?N.surfaceAlt:'transparent',color:on?N.ink:N.muted}}>{o.l}</button>})}
+        </div>
+        <span className="text-xs" style={{color:N.mutedSoft}}>{ratSec==='taste'?'What you rate highly, and what you don’t':'The rating logged on the night, against the one the film holds today · all time'}</span>
       </div>
 
-      {/* DECADES AS A RIBBON — a bar chart of decades sorts the empty ones out of existence.
-          A continuous strip cannot: every decade from your earliest to your latest gets a
-          slot, width carries the count, and the dashed gaps are the finding. */}
-      <div>
-        <SectionHead T={N} title="A century of film, decade by decade" aside={<span className="text-xs" style={{color:N.mutedSoft,fontStyle:'italic'}}>click a decade for its films</span>}/>
+      {ratSec==='taste'&&<div className="space-y-6">
+      {/* DISTRIBUTION. With the "+ rated, never logged" chip on, the films rated without a
+          diary row stack on top of the logged ones in a lighter slate -- this is where "The
+          shelf before the diary" used to be its own panel. */}
+      <Panel kicker="Rating distribution" title={ratFind.dist}
+        aside={<span className="text-xs" style={{color:N.muted}}>{statsOnce.rated} {useRated?'rated':'logged'} films {'·'} average <span style={{color:N.ink,fontWeight:500}}>{statsOnce.avg.toFixed(2)}{'★'}</span>{useRated&&ratFind.onlyAvg!=null&&<span> {'·'} never logged {ratFind.onlyAvg.toFixed(2)}{'★'}</span>}</span>}
+        caption={useRated?'Bright: logged in the diary. Dim: rated, never logged, mostly watched before the diary began. Click a bar for its films.':'Click a bar for its films.'}>
+        <ResponsiveContainer width="100%" height={220}>
+          <BarChart data={rDist}>
+            <CartesianGrid strokeDasharray="3 3" stroke={N.border} vertical={false}/>
+            <XAxis dataKey="rating" tick={{fill:N.muted,fontSize:11}} tickFormatter={function(v){return v+'★'}}/>
+            <YAxis tick={{fill:N.muted,fontSize:10}} width={36}/>
+            <Tooltip cursor={{fill:N.surfaceAlt}} content={function(p){if(!p.active||!p.payload||!p.payload.length)return null;var d=p.payload[0].payload;
+              return <div style={{background:N.paper,border:'0.5px solid '+N.borderStrong,borderRadius:4,padding:'8px 12px',fontSize:11}}>
+                <div style={{color:N.ink,fontWeight:500}}>{d.rating}{'★'} {'·'} {d.count} films</div>
+                {useRated&&<div style={{color:N.muted,marginTop:2}}>{d.logged} logged {'·'} {d.only} never logged</div>}</div>}}/>
+            <Bar dataKey="logged" stackId="r" name="Logged" radius={useRated?[0,0,0,0]:[3,3,0,0]} cursor="pointer" onClick={function(d){sSR(function(p){return p===parseFloat(d.rating)?null:parseFloat(d.rating)})}}>
+              {rDist.map(function(d,i){var r=parseFloat(d.rating),a=sR===r;return <Cell key={i} fill={VIZ_DATA} fillOpacity={sR!==null&&!a?0.25:1}/>})}
+            </Bar>
+            {useRated&&<Bar dataKey="only" stackId="r" name="Never logged" radius={[3,3,0,0]} cursor="pointer" onClick={function(d){sSR(function(p){return p===parseFloat(d.rating)?null:parseFloat(d.rating)})}}>
+              {rDist.map(function(d,i){var r=parseFloat(d.rating),a=sR===r;return <Cell key={i} fill={blend(VIZ_DATA,N.surface,0.55)} fillOpacity={sR!==null&&!a?0.25:1}/>})}
+            </Bar>}
+          </BarChart>
+        </ResponsiveContainer>
+        {sR!==null&&<FilmList T={N} title={sR+'★'} films={selFilms} onClose={function(){sSR(null)}}/>}
+      </Panel>
+
+      {/* DECADES AS A RIBBON -- every decade from the earliest to the latest gets a slot, width
+          carries the count, the dashed gaps are the finding. Fill now carries the decade's
+          average against yours: green above, orange below, deeper the further off. */}
+      <Panel kicker="Decades" title={ratFind.dec}
+        aside={<span className="text-xs" style={{color:N.muted}}><span style={{color:VIZ_GOOD}}>above</span> or <span style={{color:VIZ_MARK}}>below</span> your {statsOnce.avg.toFixed(2)}{'★'} average</span>}
+        caption="Width is how many films; the number under each is its average. Click a decade for its films.">
         <div className="flex gap-1 items-stretch" style={{height:54}}>
           {decRibbon.map(function(d){var on=sDe===d.label,empty=d.Films===0;
+            var diff=d.Avg?d.Avg-statsOnce.avg:0,k=Math.min(1,Math.abs(diff)/0.5);
+            var bg=empty?'transparent':blend(diff>=0?VIZ_GOOD:VIZ_MARK,N.surface,1-(0.18+0.72*k)),fg=textOn(bg);
             return <div key={d.dec} onClick={function(){if(!empty){sSDe(on?null:d.label);sSTg(null)}}}
-              title={empty?d.label+' — nothing watched':d.label+' — '+d.Films+' films, '+d.pct.toFixed(1)+'% of the collection'+(d.Avg?', '+d.Avg.toFixed(2)+'★':'')}
-              style={{flexGrow:d.Films,flexBasis:empty?0:0,minWidth:empty?20:36,cursor:empty?'default':'pointer',
-                background:empty?'transparent':VIZ_MARK,opacity:empty?1:(sDe&&!on?0.3:1),
+              title={empty?d.label+' — nothing watched':d.label+' — '+d.Films+' films, '+d.pct.toFixed(1)+'% of the collection'+(d.Avg?', '+d.Avg.toFixed(2)+'★ ('+(diff>=0?'+':'')+diff.toFixed(2)+')':'')}
+              style={{flexGrow:d.Films,flexBasis:0,minWidth:empty?20:36,cursor:empty?'default':'pointer',
+                background:bg,opacity:empty?1:(sDe&&!on?0.3:1),
                 border:empty?'0.5px dashed '+N.borderStrong:'none',borderRadius:4,
                 outline:on?'1.5px solid '+N.ink:'none',
                 display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
-              {!empty&&<span style={{fontSize:12,fontWeight:600,lineHeight:1,color:textOn(VIZ_MARK)}}>{d.Films}</span>}
-              {!empty&&d.Avg>0&&<span style={{fontSize:9,marginTop:2,opacity:0.8,color:textOn(VIZ_MARK)}}>{d.Avg.toFixed(1)}{'★'}</span>}
+              {!empty&&<span style={{fontSize:12,fontWeight:600,lineHeight:1,color:fg}}>{d.Films}</span>}
+              {!empty&&d.Avg>0&&<span style={{fontSize:9,marginTop:2,opacity:0.85,color:fg}}>{d.Avg.toFixed(1)}{'★'}</span>}
             </div>})}
         </div>
-        {/* The share sits in the label row rather than inside the segment: at 36px, the narrow
-            decades have no room for a third line, but "2%" always fits. Anything under one per
-            cent reads as "<1%" instead of a row of 0.1s that would all look identical. */}
         <div className="flex gap-1 mt-1">{decRibbon.map(function(d){var empty=d.Films===0;return <div key={d.dec} className="text-center" style={{flexGrow:d.Films,flexBasis:0,minWidth:empty?20:36,fontSize:9,color:empty?N.mutedSoft:N.muted,whiteSpace:'nowrap',overflow:'hidden'}}>
           <div>{empty?'’'+String(d.dec).slice(2):d.label}</div>
           {!empty&&<div style={{color:N.inkSoft,fontWeight:500,marginTop:1}}>{d.pct<1?'<1%':Math.round(d.pct)+'%'}</div>}
         </div>})}</div>
-      </div>
-      <FilmList T={N} title={sDe} films={decF} onClose={function(){sSDe(null)}}/>
+        <FilmList T={N} title={sDe} films={decF} onClose={function(){sSDe(null)}}/>
+      </Panel>
 
-      {/* The poster wall stood here. The map's Directors set holds the same 71 people with the
-          same two numbers, so the wall was a second reading of one dataset -- and clicking a
-          dot now opens the films directly, which is what the wall's rows were for. */}
-
-      {/* THE TASTE MAP — the count-vs-rating pair of bar charts, collapsed into one plot.
-          Reading two ranked lists against each other is work the reader should not have to
-          do: here volume is one axis, verdict is the other, and the median crosshair turns
-          the four corners into four different statements. */}
-      <div className="p-4" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}>
-        <SectionHead T={N} title="The taste map" count={quadHit?quadHit.hit.length+' of '+quad.pts.length:quad.pts.length} aside={<div className="flex gap-1 flex-wrap items-center">
+      {/* THE TASTE MAP -- volume on one axis, verdict on the other, the median crosshair
+          turning the four corners into four statements. */}
+      <Panel kicker={'Taste map \u00b7 '+quadCfg.l} title="What you watch most, against what you rate highest"
+        count={quadHit?quadHit.hit.length+' of '+quad.pts.length:quad.pts.length}
+        aside={<div className="flex gap-1 flex-wrap items-center">
           <input value={quadQ} onChange={function(e){sQuadQ(e.target.value)}} placeholder="find…" spellCheck={false}
             style={{background:N.surface,border:'0.5px solid '+(quadQ?T.primary:N.border),borderRadius:4,color:N.ink,padding:'3px 8px',fontSize:11,width:96,outline:'none'}}/>
-          {quadQ&&<button onClick={function(){sQuadQ('')}} title="clear" style={{background:'transparent',border:'none',color:N.muted,fontSize:11,cursor:'pointer',padding:'0 2px'}}>{'\u2715'}</button>}
-          {QUAD_SETS.map(function(q){var a=quadSet===q.id;return <button key={q.id} onClick={function(){sQuadSet(q.id);cls()}} style={a?{padding:'3px 8px',fontSize:10,fontWeight:500,color:T.chartTextColor||NEUTRAL.ink,background:T.primary,border:'0.5px solid '+T.primary,borderRadius:4}:btnSecondary}>{q.l}</button>})}</div>}/>
-        <div className="text-xs mb-3" style={{color:N.muted}}>{quadCfg.diaryOnly||!useRated?'Logged films':'Rated films'} against average rating{quadCfg.floor?', for '+quadCfg.floor:''}. Each film counts once, however often it was rewatched. The dashed crosshair marks the median on both axes. Click a dot for its films.</div>
+          {quadQ&&<button onClick={function(){sQuadQ('')}} title="clear" style={{background:'transparent',border:'none',color:N.muted,fontSize:11,cursor:'pointer',padding:'0 2px'}}>{'✕'}</button>}
+          {QUAD_SETS.map(function(q){var a=quadSet===q.id;return <button key={q.id} onClick={function(){sQuadSet(q.id);cls()}} style={a?{padding:'3px 8px',fontSize:10,fontWeight:500,color:T.chartTextColor||NEUTRAL.ink,background:T.primary,border:'0.5px solid '+T.primary,borderRadius:4}:btnSecondary}>{q.l}</button>})}</div>}
+        caption={(quadCfg.diaryOnly||!useRated?'Logged films':'Rated films')+(quadCfg.floor?', for '+quadCfg.floor:'')+'. Dashed lines mark the median on both axes. Click a dot for its films.'}>
         {quad.pts.length<3?<div className="text-xs py-8 text-center" style={{color:N.mutedSoft}}>Not enough rated films in this set yet.</div>:<div>
-          {/* The quadrant captions sit OUTSIDE the plot, above and below it. Inside, they
-              collided with any dot label near a corner — Alya, at three films and two stars,
-              landed exactly on "few, and not the best" and ate half of it. Above-left still
-              reads as up-and-to-the-left, so the mapping survives the move. */}
+          {/* Quadrant captions sit outside the plot so they never collide with a dot label. */}
           <div className="flex justify-between" style={{paddingLeft:48,paddingRight:26,fontSize:9,letterSpacing:'0.12em',textTransform:'uppercase',color:N.mutedSoft}}><span>{qw.corners[0]}</span><span>{qw.corners[1]}</span></div>
           <ResponsiveContainer width="100%" height={330}>
             <ScatterChart margin={{top:18,right:24,bottom:24,left:0}}>
@@ -2071,97 +2096,74 @@ export default function Dashboard(){
               <Tooltip content={function(p){if(!p.active||!p.payload||!p.payload.length)return null;var d=p.payload[0].payload;var hv=d.Films>=quad.mx,hr=d.Avg>=quad.my;var verdict=hv&&hr?qw.hh:hv?qw.hl:hr?qw.lh:qw.ll;return <div style={{background:N.paper,border:'0.5px solid '+N.borderStrong,borderRadius:4,padding:'8px 12px',fontSize:11}}><div style={{color:N.ink,fontWeight:500}}>{d.name}</div><div style={{color:N.inkSoft,marginTop:2}}>{d.Films} films {'·'} {d.Avg.toFixed(2)}{'★'}</div><div style={{color:N.muted,marginTop:2}}>{verdict}</div></div>}}/>
               <ReferenceLine x={quad.mx} stroke={N.borderStrong} strokeDasharray="4 4"/>
               <ReferenceLine y={quad.my} stroke={N.borderStrong} strokeDasharray="4 4"/>
-              {/* Every dot is drawn at 0.7 and nothing on this chart is brighter than that. The labelled
-                batch used to omit fillOpacity entirely, so the five named dots rendered fully opaque --
-                saying "this one is notable" a second time when its printed name had already said it, and
-                leaving no way to tell that emphasis apart from two ordinary dots overlapping, which
-                compounds to about 0.91 and means nothing. One baseline, so the only thing brightness can
-                mean now is proximity: overlap reads as density, which is true. The search still dims
-                everything it did not match, and that is the single deliberate exception. */}
+              {/* One opacity for every dot, so brightness can only mean overlap. The search dims
+                  what it did not match, the single deliberate exception. */}
             {quadHit
-                ? [<Scatter key="miss" data={quadHit.miss} fill={VIZ_MARK} fillOpacity={0.12}/>,
-                   <Scatter key="hit" data={quadHit.hit} fill={VIZ_MARK} fillOpacity={0.7} cursor="pointer" onClick={function(d){quadPick(d&&d.payload?d.payload.name:d&&d.name)}}>
+                ? [<Scatter key="miss" data={quadHit.miss} fill={VIZ_DATA} fillOpacity={0.12}/>,
+                   <Scatter key="hit" data={quadHit.hit} fill={VIZ_DATA} fillOpacity={0.75} cursor="pointer" onClick={function(d){quadPick(d&&d.payload?d.payload.name:d&&d.name)}}>
                      <LabelList dataKey="name" position="top" offset={9} style={{fill:NEUTRAL.ink,fontSize:10}}/>
                    </Scatter>]
-                : [<Scatter key="plain" data={quad.plain} fill={VIZ_MARK} fillOpacity={0.7} cursor="pointer" onClick={function(d){quadPick(d&&d.payload?d.payload.name:d&&d.name)}}/>,
-                   <Scatter key="top" data={quad.labeled} fill={VIZ_MARK} fillOpacity={0.7} cursor="pointer" onClick={function(d){quadPick(d&&d.payload?d.payload.name:d&&d.name)}}>
+                : [<Scatter key="plain" data={quad.plain} fill={VIZ_DATA} fillOpacity={0.75} cursor="pointer" onClick={function(d){quadPick(d&&d.payload?d.payload.name:d&&d.name)}}/>,
+                   <Scatter key="top" data={quad.labeled} fill={VIZ_DATA} fillOpacity={0.75} cursor="pointer" onClick={function(d){quadPick(d&&d.payload?d.payload.name:d&&d.name)}}>
                      <LabelList dataKey="name" position="top" offset={9} style={{fill:NEUTRAL.inkSoft,fontSize:10}}/>
                    </Scatter>]}
             </ScatterChart>
           </ResponsiveContainer>
           <div className="flex justify-between" style={{paddingLeft:48,paddingRight:26,fontSize:9,letterSpacing:'0.12em',textTransform:'uppercase',color:N.mutedSoft}}><span>{qw.corners[2]}</span><span>{qw.corners[3]}</span></div>
         </div>}
-      </div>
-      {/* Four of the six sets no longer have a panel further down the tab, so the map carries
-          its own list. Directors and decades are excluded: the poster wall and the ribbon are
-          right there and already show the selection, and two identical lists is worse than one
-          in the wrong place. */}
-      {quadCfg.ownList&&<FilmList T={N} title={quadSelName?quadSelName+(quadSet==='friend'?' — watched together':''):null} films={quadFilms} onClose={function(){cls()}}/>}
+        {quadCfg.ownList&&<FilmList T={N} title={quadSelName?quadSelName+(quadSet==='friend'?' — watched together':''):null} films={quadFilms} onClose={function(){cls()}}/>}
+      </Panel>
 
-      {/* Genres, Cast and Countries had ranked tables here. The taste map says everything they
-          said and puts it on two axes instead of one, so they were the same numbers twice.
-          Tags keeps its table: it is the one set that is not a partition of the collection. */}
-      <div className="lg:w-2/3 mx-auto space-y-6">
-      <div>
-        <SectionHead T={N} title="What a tag is worth" count={tagLift.rows.length} aside={<span className="text-xs" style={{color:N.muted}}>logged baseline <span style={{color:T.primary,fontWeight:500}}>{tagLift.base.toFixed(2)}{'\u2605'}</span></span>}/>
-        <div className="text-xs mb-3" style={{color:N.muted}}>How far the logged films carrying a tag sit from the overall average. Right of the line is above it, left is below. {tagLift.untagged} of {efOnce.length} films carry no tag at all, so this describes a minority of the collection. Click a tag for its films.</div>
+      {/* TAGS -- the one set that is not a partition of the collection, so it keeps a table. */}
+      <Panel kicker="Tags" title={ratFind.tag} count={tagLift.rows.length}
+        aside={<span className="text-xs" style={{color:N.muted}}>logged baseline <span style={{color:N.ink,fontWeight:500}}>{tagLift.base.toFixed(2)}{'★'}</span></span>}
+        caption={'Each tag’s average against your overall one. '+tagLift.untagged+' of '+efOnce.length+' films carry no tag, so this describes a minority. Click a tag for its films.'}>
         <div className="space-y-1">
           {tagLift.rows.map(function(r){
             var pos=r.lift>=0,c=pos?VIZ_GOOD:VIZ_MARK,w=Math.abs(r.lift)/tagLift.max*50,thin=r.Films<15,on=sTg===r.name;
             return <div key={r.tag} onClick={function(){sSTg(on?null:r.name);sSDe(null)}} className="flex items-center gap-2 cursor-pointer py-0.5 px-1"
-              title={thin?r.Films+' films only \u2014 treat this one lightly':r.Films+' films'}
+              title={thin?r.Films+' films only — treat this one lightly':r.Films+' films'}
               style={{borderRadius:4,background:on?N.surfaceAlt:'transparent',boxShadow:on?'inset 0 0 0 1px '+T.primary:'none'}}>
               <div className="w-24 md:w-32 text-xs text-right truncate" style={{color:N.inkSoft}}>{r.name}</div>
               <div className="w-8 text-xs text-right" style={{color:N.mutedSoft}}>{r.Films}</div>
-              <div className="flex-1 relative" style={{height:24,background:N.surfaceAlt,borderRadius:4}}>
+              <div className="flex-1 relative" style={{height:20,background:N.surfaceAlt,borderRadius:4}}>
                 <div style={{position:'absolute',left:'50%',top:0,bottom:0,width:1,background:N.borderStrong}}/>
-                <div style={{position:'absolute',top:5,height:14,borderRadius:2,background:c,
+                <div style={{position:'absolute',top:4,height:12,borderRadius:2,background:c,opacity:thin?0.5:1,
                   left:(pos?50:50-w)+'%',width:Math.max(w,0.4)+'%'}}/>
               </div>
-              <div className="w-12 text-xs text-right font-mono" style={{color:N.ink}}>{r.Avg.toFixed(2)}{'\u2605'}</div>
+              <div className="w-12 text-xs text-right font-mono" style={{color:N.ink}}>{r.Avg.toFixed(2)}{'★'}</div>
               <div className="w-12 text-xs text-right font-mono" style={{color:c,fontWeight:500}}>{(pos?'+':'')+r.lift.toFixed(2)}</div>
             </div>})}
         </div>
-        <div className="flex mt-1"><div className="w-24 md:w-32"/><div className="w-8"/><div className="flex-1 flex justify-between" style={{fontSize:9,color:N.mutedSoft}}><span>{'\u2212'}{tagLift.max.toFixed(2)}</span><span>{tagLift.base.toFixed(2)}{'\u2605'}</span><span>+{tagLift.max.toFixed(2)}</span></div><div className="w-12"/><div className="w-12"/></div>
-      </div>
-      <FilmList T={N} title={sTg} films={tagF} onClose={function(){sSTg(null)}}/>
-      </div>
+        <div className="flex mt-1"><div className="w-24 md:w-32"/><div className="w-8"/><div className="flex-1 flex justify-between" style={{fontSize:9,color:N.mutedSoft}}><span>{'−'}{tagLift.max.toFixed(2)}</span><span>{tagLift.base.toFixed(2)}{'★'}</span><span>+{tagLift.max.toFixed(2)}</span></div><div className="w-12"/><div className="w-12"/></div>
+        <FilmList T={N} title={sTg} films={tagF} onClose={function(){sSTg(null)}}/>
+      </Panel>
+      </div>}
 
-      {/* ===== SECOND THOUGHTS =====
-          A different subject from everything above — not what you like, but where your own
-          record disagrees with itself — so it gets a visible break rather than sitting in
-          the same run of panels. Deliberately ignores the year filter: a change of mind
-          belongs to the whole history. */}
-      <div className="pt-5" style={{borderTop:'1px solid '+N.borderStrong}}>
-        <div style={{fontSize:10,letterSpacing:'0.2em',textTransform:'uppercase',color:N.muted}}>Second thoughts {'·'} all time</div>
-        <div className="text-xs mt-1" style={{color:N.mutedSoft}}>The rating logged on the night, against the rating the film holds today</div>
-      </div>
+      {/* ===== SECOND THOUGHTS ===== Ignores the year filter: a change of mind belongs to the
+          whole history. */}
+      {ratSec==='second'&&(!allRatings.length?<div className="p-4 text-xs" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4,color:N.muted}}>No ratings export loaded. Import your Letterboxd folder again {'—'} <span style={{color:N.inkSoft}}>ratings.csv</span> is what holds your current score for each film, and everything in this section is the gap between it and the diary.</div>:<div className="space-y-6">
 
-      {!allRatings.length?<div className="p-4 text-xs" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4,color:N.muted}}>No ratings export loaded. Import your Letterboxd folder again — <span style={{color:N.inkSoft}}>ratings.csv</span> is what holds your current score for each film, and everything in this section is the gap between it and the diary.</div>:<div className="space-y-6">
-
-        <div className="grid grid-cols-2 md:grid-cols-4" style={{borderTop:'0.5px solid '+N.border,borderBottom:'0.5px solid '+N.border}}>
+        <div className="grid grid-cols-2 md:grid-cols-4" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}>
           <Stat T={N} label="Films re-scored" value={revisions.rows.length} sub={revisions.up.length+' up, '+revisions.down.length+' down'}/>
           <Stat T={N} label="Net drift" value={(revisions.net>0?'+':'')+revisions.net.toFixed(2)} sub="average change" color={revisions.net>0?VIZ_GOOD:revisions.net<0?VIZ_MARK:N.ink}/>
-          {/* The figure is the value and the title is the caption, not the other way round:
-              a three-line film name in the 20px slot threw the whole row out of alignment. */}
           <Stat T={N} label="Biggest riser" value={revisions.riser?'+'+revisions.riser.delta.toFixed(1)+'★':'—'} sub={revisions.riser?revisions.riser.name+' ('+revisions.riser.from+'→'+revisions.riser.to+')':''} color={VIZ_GOOD}/>
           <Stat T={N} label="Biggest faller" value={revisions.faller?revisions.faller.delta.toFixed(1)+'★':'—'} sub={revisions.faller?revisions.faller.name+' ('+revisions.faller.from+'→'+revisions.faller.to+')':''} color={VIZ_MARK} noBorder/>
         </div>
 
-        {/* SLOPE CHART — two dots and a line beat two bars: the reader sees direction and
-            distance in one mark, and the rows sort by how much the mind moved. */}
-        {revisions.rows.length>0&&<div className="p-4" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}>
-          <SectionHead T={N} title="Changes of heart" count={heartRows.length} aside={<div className="flex gap-1">
+        {/* SLOPE CHART -- direction and distance in one mark, sorted by how far the mind moved. */}
+        {revisions.rows.length>0&&<Panel kicker="Changes of heart" title={ratFind.heart} count={heartRows.length}
+          aside={<div className="flex gap-1">
             {[{k:'all',l:'Both',c:N.inkSoft},{k:'up',l:'Climbed',c:VIZ_GOOD},{k:'down',l:'Fell',c:VIZ_MARK}].map(function(o){var on=heartDir===o.k;
               return <button key={o.k} onClick={function(){sHeartDir(o.k);sRevOpen(false)}}
                 style={{padding:'3px 8px',fontSize:10,borderRadius:4,cursor:'pointer',fontWeight:on?500:400,
                   background:on?N.surfaceAlt:'transparent',border:'0.5px solid '+(on?o.c:N.border),color:on?o.c:N.muted}}>
                 {o.l} <span style={{color:N.mutedSoft,fontWeight:400}}>{o.k==='all'?revisions.rows.length:o.k==='up'?revisions.up.length:revisions.down.length}</span>
               </button>})}
-          </div>}/>
-          <div className="text-xs mb-3" style={{color:N.muted}}>Each line runs from the first rating logged to the rating held now. <span style={{color:VIZ_GOOD}}>Climbed</span> or <span style={{color:VIZ_MARK}}>fell</span>. The hollow dot is the original.</div>
+          </div>}
+          caption="From the first rating logged (hollow dot) to the rating held now.">
           <div className="space-y-1">
-            {heartRows.slice(0,revOpen?heartRows.length:12).map(function(r,i){
+            {heartRows.slice(0,revOpen?heartRows.length:8).map(function(r,i){
               var up=r.delta>0,c=up?VIZ_GOOD:VIZ_MARK,pc=function(v){return((v-0.5)/4.5)*100};
               var a=Math.min(pc(r.from),pc(r.to)),b=Math.max(pc(r.from),pc(r.to));
               return <div key={i} className="flex items-center gap-2">
@@ -2175,85 +2177,64 @@ export default function Dashboard(){
                 <div className="w-16 text-xs text-right" style={{color:N.mutedSoft}}>{r.how}</div>
               </div>})}
           </div>
-          {/* Ticks are placed at their true position on the 0.5-5 track. Spacing them evenly
-              with justify-between put 1★ at 20% of the width when it belongs at 11%, which
-              mislabelled every dot on the scale. */}
+          {/* Ticks at their true position on the 0.5-5 track. */}
           <div className="flex mt-1"><div className="w-24 md:w-44"/><div className="flex-1 relative" style={{height:12}}>{[0.5,1,2,3,4,5].map(function(v){var l=((v-0.5)/4.5)*100;return <span key={v} style={{position:'absolute',left:l+'%',transform:'translateX('+(v===0.5?'0':v===5?'-100%':'-50%')+')',fontSize:9,color:N.mutedSoft,whiteSpace:'nowrap'}}>{v}{'★'}</span>})}</div><div className="w-12"/><div className="w-16"/></div>
-          {heartRows.length>12&&<button onClick={function(){sRevOpen(function(v){return!v})}} className="w-full text-xs py-1.5 mt-3" style={{color:N.muted,background:'transparent',border:'0.5px solid '+N.border,borderRadius:4,cursor:'pointer'}}>{revOpen?'Show fewer':'Show all '+heartRows.length}</button>}
-        </div>}
+          {heartRows.length>8&&<button onClick={function(){sRevOpen(function(v){return!v})}} className="w-full text-xs py-1.5 mt-3" style={{color:N.muted,background:'transparent',border:'0.5px solid '+N.border,borderRadius:4,cursor:'pointer'}}>{revOpen?'Show fewer':'Show all '+heartRows.length}</button>}
+        </Panel>}
 
-        {revisions.pairs.length>2&&<div className="p-4" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}>
-          <SectionHead T={N} title="Does a second viewing help?" count={revisions.drift.length}/>
-          <div className="text-xs mb-2" style={{color:N.muted}}>First rating across, most recent up, for every film rated more than once. Above the diagonal the rating rose on a rewatch; below it, it fell. Bigger dots hold more films. Click a dot for its films.</div>
-          <ResponsiveContainer width="100%" height={280}>
-            <ScatterChart margin={{top:10,right:20,bottom:20,left:0}}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {revisions.pairs.length>2&&<Panel kicker="Rewatches" title={ratFind.rew} count={revisions.drift.length}
+          aside={<span className="text-xs" style={{color:N.muted}}><span style={{color:VIZ_GOOD}}>{ratFind.rU} up</span> {'·'} {ratFind.rS} same {'·'} <span style={{color:VIZ_MARK}}>{ratFind.rD} down</span></span>}
+          caption="First rating across, latest up. Above the diagonal it rose. Bigger dots hold more films.">
+          <ResponsiveContainer width="100%" height={240}>
+            <ScatterChart margin={{top:10,right:16,bottom:20,left:0}}>
               <CartesianGrid strokeDasharray="3 3" stroke={N.border}/>
               <XAxis type="number" dataKey="x" domain={[0,5.5]} ticks={[1,2,3,4,5]} tick={{fill:N.muted,fontSize:10}} label={{value:'first rating',position:'insideBottom',offset:-12,fill:N.mutedSoft,fontSize:10}}/>
               <YAxis type="number" dataKey="y" domain={[0,5.5]} ticks={[1,2,3,4,5]} width={38} tick={{fill:N.muted,fontSize:10}} label={{value:'latest',angle:-90,position:'insideLeft',offset:14,fill:N.mutedSoft,fontSize:10}}/>
-              <ZAxis dataKey="n" range={[55,420]}/>
+              <ZAxis dataKey="n" range={[45,360]}/>
               <Tooltip content={function(p){if(!p.active||!p.payload||!p.payload.length)return null;var d=p.payload[0].payload;return <div style={{background:N.paper,border:'0.5px solid '+N.borderStrong,borderRadius:4,padding:'8px 12px',fontSize:11,maxWidth:240}}><div style={{color:N.ink,fontWeight:500}}>{d.x}{'★'} {'→'} {d.y}{'★'}</div><div style={{color:N.muted,marginTop:2}}>{d.n} {d.n===1?'film':'films'}</div><div style={{color:N.inkSoft,marginTop:4}}>{d.names.slice(0,4).join(', ')}{d.names.length>4?' +'+(d.names.length-4)+' more':''}</div></div>}}/>
               <ReferenceLine segment={[{x:0.5,y:0.5},{x:5,y:5}]} stroke={N.borderStrong} strokeDasharray="4 4"/>
-              <Scatter data={revisions.pairs} fill={VIZ_MARK} fillOpacity={0.72} cursor="pointer"
-                onClick={function(d){var c=(d&&d.payload)||d;if(c&&c.films)openDrill(c.x+'\u2605 then '+c.y+'\u2605',c.films)}}/>
+              <Scatter data={revisions.pairs} fill={VIZ_DATA} fillOpacity={0.75} cursor="pointer"
+                onClick={function(d){var c=(d&&d.payload)||d;if(c&&c.films)openDrill(c.x+'★ then '+c.y+'★',c.films)}}/>
             </ScatterChart>
           </ResponsiveContainer>
-        </div>}
+        </Panel>}
 
-        {preDist.preN>0&&(function(){var sc=seriesColors();return <div className="p-4" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}>
-          <SectionHead T={N} title="The shelf before the diary" count={preDist.preN} aside={<span className="text-xs" style={{color:N.muted}}>{preDist.preAvg.toFixed(2)}{'★'} unlogged {'·'} {preDist.diaryAvg.toFixed(2)}{'★'} logged</span>}/>
-          <div className="text-xs mb-2" style={{color:N.muted}}>{preDist.preN} films carry a rating but no diary entry at all, watched before the diary began. Click either bar for its films.</div>
-          <ResponsiveContainer width="100%" height={230}>
-            <BarChart data={preDist.data}>
-              <CartesianGrid strokeDasharray="3 3" stroke={N.border}/>
-              <XAxis dataKey="rating" tick={{fill:N.muted,fontSize:11}}/>
-              <YAxis tick={{fill:N.muted,fontSize:10}} tickFormatter={function(v){return Math.round(v)+'%'}}/>
-              <Tooltip content={function(p){if(!p.active||!p.payload||!p.payload.length)return null;return <div style={{background:N.paper,border:'0.5px solid '+N.borderStrong,borderRadius:4,padding:'8px 12px',fontSize:11}}><div style={{color:N.ink,fontWeight:500,marginBottom:4}}>{p.label}{'★'}</div>{p.payload.map(function(x,i){return <div key={i} style={{color:x.color}}>{x.name}: {x.value.toFixed(1)}%</div>})}</div>}}/>
-              <Bar dataKey="logged" name="Logged in the diary" fill={sc[1]} radius={[3,3,0,0]} cursor="pointer"
-                onClick={function(d){openDrill(d.rating+'\u2605 \u00b7 logged in the diary',d.loggedFilms)}}/>
-              <Bar dataKey="pre" name="Rated, never logged" fill={sc[2]} radius={[3,3,0,0]} cursor="pointer"
-                onClick={function(d){openDrill(d.rating+'\u2605 \u00b7 rated, never logged',d.preFilms)}}/>
-            </BarChart>
-          </ResponsiveContainer>
-          <div className="flex gap-4 mt-2 justify-center"><div className="flex items-center gap-1.5"><div style={{width:10,height:10,background:sc[1],borderRadius:4}}/><span className="text-xs" style={{color:N.muted}}>Logged in the diary</span></div><div className="flex items-center gap-1.5"><div style={{width:10,height:10,background:sc[2],borderRadius:4}}/><span className="text-xs" style={{color:N.muted}}>Rated, never logged</span></div></div>
-        </div>})()}
-
-        {inflation.data.length>10&&<div className="p-4" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}>
-          <SectionHead T={N} title="Growing more generous?" aside={<span className="text-xs" style={{color:N.muted}}>mean of every rating given, {inflation.mean.toFixed(2)}{'★'}</span>}/>
-          <div className="text-xs mb-2" style={{color:N.muted}}>A rolling average of the last {inflation.w} ratings given, in the order they were logged. Click a point for the {inflation.w} behind it.</div>
+        {inflation.data.length>10&&<Panel kicker="Generosity over time" title={ratFind.gen}
+          aside={<span className="text-xs" style={{color:N.muted}}>mean {inflation.mean.toFixed(2)}{'★'}</span>}
+          caption={'Rolling average of the last '+inflation.w+' ratings, in the order logged. Click a point for the '+inflation.w+' behind it.'}>
           <div style={{cursor:'pointer'}}>
-          <ResponsiveContainer width="100%" height={230}>
+          <ResponsiveContainer width="100%" height={240}>
             <LineChart data={inflation.data} onClick={function(st){
-              // Two ways in, because a Line reports the series rather than a point. The chart state
-              // exposes the hovered index even where activePayload is absent, and the active dot —
-              // the one the tooltip is already tracking — carries its own payload. Whichever
-              // arrives first wins; openDrill ignores an empty list.
+              // A Line reports the series rather than a point, so read the hovered index from the
+              // chart state, or the active dot's own payload; openDrill ignores an empty list.
               var d=(st&&st.activePayload&&st.activePayload[0]&&st.activePayload[0].payload)
                 ||(st&&st.activeTooltipIndex!=null?inflation.data[st.activeTooltipIndex]:null);
               if(d)openDrillWindow(d);
             }}
             style={{cursor:'pointer'}}>
               <CartesianGrid strokeDasharray="3 3" stroke={N.border}/>
-              {/* Numeric, keyed on the point's own index. The axis still prints months, but a
-                  category axis with 766 duplicate labels cannot address one point, and placing a
-                  marker on the exact peak needs exactly that. */}
+              {/* Numeric, keyed on the point's own index: a category axis with hundreds of
+                  duplicate month labels cannot address one point. */}
               <XAxis type="number" dataKey="x" domain={['dataMin','dataMax']} tick={{fill:N.muted,fontSize:9}} angle={-45} textAnchor="end" height={46}
                 tickFormatter={function(v){var pt=inflation.data[Math.round(v)];return pt?pt.d:''}}/>
               <YAxis domain={[function(v){return Math.floor(v*10)/10-0.05},function(v){return Math.ceil(v*10)/10+0.05}]} width={40} tick={{fill:N.muted,fontSize:10}} tickFormatter={function(v){return v.toFixed(1)}}/>
               <Tooltip content={function(pp){if(!pp.active||!pp.payload||!pp.payload.length)return null;var d=pp.payload[0].payload;
                 return <div style={{background:N.paper,border:'0.5px solid '+N.borderStrong,borderRadius:4,padding:'8px 12px',fontSize:11,maxWidth:260}}>
-                  <div style={{color:N.ink,fontWeight:500}}>{d.avg.toFixed(2)}{'\u2605'} rolling average</div>
-                  <div style={{color:N.muted,marginTop:2}}>after {d.name} ({d.year}) {'\u00b7'} {d.date}</div>
-                  <div style={{color:N.mutedSoft,marginTop:2}}>that film scored {d.rating}{'\u2605'} {'\u00b7'} click for the {inflation.w} behind this point</div>
+                  <div style={{color:N.ink,fontWeight:500}}>{d.avg.toFixed(2)}{'★'} rolling average</div>
+                  <div style={{color:N.muted,marginTop:2}}>after {d.name} ({d.year}) {'·'} {d.date}</div>
+                  <div style={{color:N.mutedSoft,marginTop:2}}>that film scored {d.rating}{'★'} {'·'} click for the {inflation.w} behind this point</div>
                 </div>}}/>
               <ReferenceLine y={inflation.mean} stroke={N.borderStrong} strokeDasharray="4 4"/>
-              <Line type="monotone" dataKey="avg" name="Rolling average" stroke={VIZ_MARK} strokeWidth={2}
+              <Line type="monotone" dataKey="avg" name="Rolling average" stroke={VIZ_DATA} strokeWidth={2}
                 dot={false}
-                activeDot={{r:4,fill:VIZ_MARK,cursor:'pointer',onClick:function(a,b){var d=(a&&a.payload)||(b&&b.payload);if(d)openDrillWindow(d)}}}/>
+                activeDot={{r:4,fill:VIZ_DATA,cursor:'pointer',onClick:function(a,b){var d=(a&&a.payload)||(b&&b.payload);if(d)openDrillWindow(d)}}}/>
             </LineChart>
           </ResponsiveContainer>
+          </div>
+        </Panel>}
         </div>
-        </div>}
-      </div>}
+      </div>)}
     </div>}
 
     {/* ===== RANKINGS ===== */}
