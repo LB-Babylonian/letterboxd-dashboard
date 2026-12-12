@@ -38,7 +38,7 @@ declare
   pol record;
   tables text[] := array[
     'pipe_data','tag_registry','subscriptions','film_metadata',
-    'watchlist_data','review_data','ratings_data','top50_data'
+    'watchlist_data','review_data','ratings_data','top50_data','yearbest_data'
   ];
 begin
   foreach t in array tables loop
@@ -82,7 +82,7 @@ drop table if exists public.admin_password;
 --   admin_uid uuid := 'PASTE-YOUR-USER-UUID-HERE';
 --   tables text[] := array[
 --     'pipe_data','tag_registry','subscriptions','film_metadata',
---     'watchlist_data','review_data','ratings_data','top50_data'
+--     'watchlist_data','review_data','ratings_data','top50_data','yearbest_data'
 --   ];
 -- begin
 --   foreach t in array tables loop
