@@ -27,3 +27,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Letterboxd data exports: personal data, never commit.
+letterboxd-*/

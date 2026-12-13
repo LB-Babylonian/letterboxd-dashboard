@@ -101,6 +101,13 @@ const VERIFIED = new Set([
   'Godzilla × Kong: The New Empire|2024|823464',       // multiplication sign vs the letter x
 ]);
 
+// Films whose title search lands on the wrong film, pinned to the right TMDB id by hand. Checked
+// before the RSS feed and the search, so a repaired film cannot drift back on a later run. Keyed
+// on the diary title and year exactly as Letterboxd exports them.
+const PINNED = new Map([
+  ['Brothers|2024', 1001089],  // Frères (Olivier Casas); the search picks the US comedy Brothers
+]);
+
 // Letterboxd publishes every member's recent diary as RSS, and each entry carries <tmdb:movieId>.
 // That is the film's TMDB id stated by Letterboxd itself, which beats any title search: it is what
 // pickMatch() is trying to reconstruct, and it cannot be fooled by a common title. "Beyond" (2003)
@@ -205,8 +212,9 @@ async function fetchOne({ name, year }) {
   // An id from the RSS feed is Letterboxd's own answer, so there is nothing to guess: no search,
   // no ranking, no chance of a Beyond Borders. Falls through to searching when the feed does not
   // cover the film, which is most of them -- the window is only the last few months.
-  let id = rssIds.get(`${normTitle(name)}|${year}`);
-  let via = 'rss';
+  let id = PINNED.get(`${name}|${year}`);
+  let via = 'pinned';
+  if (!id) { id = rssIds.get(`${normTitle(name)}|${year}`); via = 'rss'; }
 
   if (!id) {
     via = 'search';
@@ -257,6 +265,7 @@ async function fetchOne({ name, year }) {
   const cast = (det.credits && det.credits.cast) || [];
   const join = (arr) => (arr.length ? arr.join(', ') : null);
   if (via === 'rss') console.log(`  ${name} (${year}): id ${id} taken from the RSS feed, no search needed`);
+  if (via === 'pinned') console.log(`  ${name} (${year}): id ${id} pinned by hand in PINNED`);
 
   return {
     title: name,

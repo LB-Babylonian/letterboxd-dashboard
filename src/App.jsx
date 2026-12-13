@@ -318,7 +318,7 @@ function seriesColors(){return VIZ_SERIES.slice()}
 var CI_BASE={
   platform_paid:{l:'Paid platform'},platform_free:{l:'Free platform'},platform_rental:{l:'Rental'},
   sub_venue:{l:'Sub venue'},indie_venue:{l:'Indie venue'},friend:{l:'Friend'},
-  taste:{l:'Taste'},meta:{l:'Meta'},price:{l:'Price'},hidden:{l:'Hidden'}
+  taste:{l:'Taste'},meta:{l:'Meta'},price:{l:'Price'},language:{l:'Language'},hidden:{l:'Hidden'}
 };
 
 function getNowYM(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
@@ -331,7 +331,7 @@ function parsePipe(raw){if(!raw||!raw.trim())return[];return raw.trim().split('\
 // the registry comes straight back on the next Letterboxd import because the tag still exists
 // there. This parks a tag out of every panel while leaving it visible -- and reversible -- in
 // the admin list.
-var CATS=['platform_paid','platform_free','platform_rental','sub_venue','indie_venue','friend','taste','meta','price','hidden'];
+var CATS=['platform_paid','platform_free','platform_rental','sub_venue','indie_venue','friend','taste','meta','price','language','hidden'];
 // Category styling — neutral, theme-independent (admin pages only, rarely seen)
 var CI={
   platform_paid:{l:'Paid platform'},
@@ -343,6 +343,7 @@ var CI={
   taste:{l:'Taste'},
   meta:{l:'Meta'},
   price:{l:'Price'},
+  language:{l:'Language'},
   hidden:{l:'Hidden'}
 };
 // The taste map plots one dot per category: how much you watch it against how much you
@@ -375,6 +376,21 @@ function isPlatform(cat){return cat==='platform_paid'||cat==='platform_free'||ca
 function gP(tags,reg){for(var i=0;i<tags.length;i++){var c=getCat(tags[i],reg);if(isPlatform(c))return getDn(tags[i],reg);if(c==='sub_venue'||c==='indie_venue')return'Theater'}return'Other'}
 function gV(tags,reg){for(var i=0;i<tags.length;i++){var c=getCat(tags[i],reg);if(c==='sub_venue'||c==='indie_venue')return tags[i]}return null}
 function gC(tags,reg){var r=[];for(var i=0;i<tags.length;i++){if(getCat(tags[i],reg)==='friend')r.push(getDn(tags[i],reg))}return r}
+// LANGUAGE TAGS — a film's main language is a tag filed under the 'language' category in the tag
+// admin ('french', 'japanese', ...). Its display name is what the Foreign card lists, so 'cantonese'
+// can read "Cantonese". A film is foreign when it carries a language tag other than English. The old
+// hand-applied 'foreign' tag still counts for films not yet given a language, so the figure holds
+// steady while the diary is retagged; an 'english' language tag overrules it.
+//
+// A language tag can name a parent ('isan' is a dialect of Thai): the tag stays precise in the diary,
+// and every count reads the parent, so Isan films add to Thai rather than splitting it. The parent is
+// free text, normally another language tag's display name, and it need not have films of its own.
+function langOf(t,reg){var e=reg[t];return(e&&e.parent&&e.parent.trim())?e.parent.trim():getDn(t,reg)}
+function isEnglishTag(t,reg){return t==='english'||String(langOf(t,reg)).toLowerCase()==='english'}
+function gLangs(tags,reg){var r=[];for(var i=0;i<tags.length;i++){if(getCat(tags[i],reg)==='language'&&!isEnglishTag(tags[i],reg)){var l=langOf(tags[i],reg);if(r.indexOf(l)===-1)r.push(l)}}return r}
+function isForeign(e,reg){if(gLangs(e.tags,reg).length)return true;
+  for(var i=0;i<e.tags.length;i++){if(getCat(e.tags[i],reg)==='language')return false}
+  return e.tags.indexOf('foreign')!==-1}
 function gTP(tags,reg){for(var i=tags.length-1;i>=0;i--){if(getCat(tags[i],reg)==='price')return parseInt(tags[i])/100}return null}
 function isSubCovAt(filmDate,subs){var ym=filmDate.slice(0,7);var now=getNowYM();return subs.some(function(s){if(s.platforms.indexOf('_theater_sub')===-1)return false;return s.periods.some(function(p){if(!p.from)return false;var to=p.to||now;return ym>=p.from&&ym<=to})})}
 function fY(v,t){if(v==null||isNaN(v))return null;if(t==='abs'){var r=Math.round(v);if(!r)return null;return(r>0?'+':'')+r}if(t==='r'){if(Math.abs(v)<0.005)return null;return(v>0?'+':'')+v.toFixed(2)}if(t==='pp'){var r2=Math.round(v);if(!r2)return null;return(r2>0?'+':'')+r2+'pp'}return null}
@@ -468,10 +484,12 @@ function HeroMeter(p){
         {Math.round(pct)}% of watches{hasBase?<span> {'·'} all-time average {Math.round(p.base)}%</span>:null}
       </div>
       <div className="space-y-1" style={{marginTop:8}}>
-        {top.map(function(r){return <div key={r.name} className="flex items-center gap-2" style={{fontSize:11}}>
+        {top.map(function(r){return <div key={r.name}><div className="flex items-center gap-2" style={{fontSize:11}}>
           <div className="truncate" style={{width:112,color:NEUTRAL.inkSoft}}>{r.name}</div>
           <div className="flex-1" style={{height:4,borderRadius:2,background:NEUTRAL.surfaceAlt}}><div style={{height:4,borderRadius:2,width:(r.n/max*100)+'%',background:p.cFill}}/></div>
           <div style={{width:24,textAlign:'right',color:NEUTRAL.ink,fontVariantNumeric:'tabular-nums'}}>{r.n}</div>
+        </div>
+        {r.sub&&<div style={{fontSize:10,color:NEUTRAL.muted,paddingLeft:10,marginTop:-1,fontVariantNumeric:'tabular-nums'}}>incl. {r.sub.map(function(x){return x.name+' '+x.n}).join(' \u00b7 ')}</div>}
         </div>})}
       </div>
       {rest.length>0&&<div style={{fontSize:10.5,color:NEUTRAL.muted,marginTop:6}}>+ {rest.length} more {'\u00b7'} {restN} in all</div>}
@@ -790,6 +808,7 @@ export default function Dashboard(){
   var handleLogin=useCallback(function(){if(pwBusy)return;var em=pwEmail.trim();if(!em||!pwInput){sPwErr('Email and password required');return}sPwBusy(true);sPwErr('');sb.auth.signInWithPassword({email:em,password:pwInput}).then(function(r){sPwBusy(false);if(r.error){sPwErr(r.error.message);return}sShowPwModal(false);sPwInput('');sPwEmail('');sPwErr('')}).catch(function(e){sPwBusy(false);sPwErr(String(e&&e.message||e))})},[pwEmail,pwInput,pwBusy]);
   var doSignOut=useCallback(function(){sb.auth.signOut().then(function(){sIsAdmin(false)})},[]);
   var doSetTag=function(t,cat){sReg(function(p){var n=Object.assign({},p);n[t]=Object.assign({},n[t]||{},{cat:cat||null});saveReg(n);return n})};
+  var doSetParent=function(t,v){sReg(function(p){var n=Object.assign({},p);n[t]=Object.assign({},n[t]||{},{parent:v||''});saveReg(n);return n})};
   var doSetDn=function(t,dn){sReg(function(p){var n=Object.assign({},p);n[t]=Object.assign({},n[t]||{},{dn:dn||''});saveReg(n);return n})};
   var doBulkTag=function(){if(!bulkCat)return;sReg(function(p){var n=Object.assign({},p);Object.keys(tagSel).forEach(function(t){if(tagSel[t])n[t]=Object.assign({},n[t]||{},{cat:bulkCat})});saveReg(n);return n});sTagSel({});sBulkCat('')};
   var doUpSubs=function(fn){sSubscriptions(function(p){var n=fn(p);saveSubs(n);return n})};
@@ -1004,11 +1023,11 @@ export default function Dashboard(){
   // pull down by 0.14 and would inflate every tag's lift.
   var loggedAvg=useMemo(function(){var r=efOnce.filter(function(e){return e.rating!==null});
     return r.length?r.reduce(function(s,e){return s+e.rating},0)/r.length:0},[efOnce]);
-  var stats=useMemo(function(){var f=ef;return{total:f.length,th:f.filter(isT).length,rw:f.filter(function(e){return e.rewatch}).length,fo:f.filter(function(e){return e.tags.indexOf('foreign')!==-1}).length,fr:f.filter(function(e){return gC(e.tags,fullReg).length>0}).length}},[ef,fullReg,isT]);
+  var stats=useMemo(function(){var f=ef;return{total:f.length,th:f.filter(isT).length,rw:f.filter(function(e){return e.rewatch}).length,fo:f.filter(function(e){return isForeign(e,fullReg)}).length,fr:f.filter(function(e){return gC(e.tags,fullReg).length>0}).length}},[ef,fullReg,isT]);
   // The all-time shares behind the hero meters' ticks. Same rewatch rule as the card (ea), so
   // the tick and the fill always divide by the same kind of base. Only drawn when a year or a
   // range narrows the card; on the whole diary the fill already is the all-time figure.
-  var statsAll=useMemo(function(){var f=ea,n=f.length||1;return{th:f.filter(isT).length/n*100,rw:f.filter(function(e){return e.rewatch}).length/n*100,fo:f.filter(function(e){return e.tags.indexOf('foreign')!==-1}).length/n*100,alone:f.filter(function(e){return gC(e.tags,fullReg).length===0}).length/n*100}},[ea,fullReg,isT]);
+  var statsAll=useMemo(function(){var f=ea,n=f.length||1;return{th:f.filter(isT).length/n*100,rw:f.filter(function(e){return e.rewatch}).length/n*100,fo:f.filter(function(e){return isForeign(e,fullReg)}).length/n*100,alone:f.filter(function(e){return gC(e.tags,fullReg).length===0}).length/n*100}},[ea,fullReg,isT]);
   // Films per month for the hero's strip. A single year runs January to December (stopping at
   // the current month for the year in progress); anything else runs from the first logged month
   // to the last, empty months included, so a gap shows as a gap.
@@ -1066,9 +1085,10 @@ export default function Dashboard(){
   // like the figures themselves. A film seen with two friends counts once for each of them, so
   // the friends list can add up to more than the "With friends" figure.
   //
-  // Foreign is the manual 'foreign' tag: a main language other than English. Its card ranks
-  // original_language from TMDB; rows enriched before that column existed have none, and until
-  // they are backfilled the card falls back to production country and labels itself that way.
+  // Foreign is a main language other than English: a language tag, or the older 'foreign' tag (see
+  // isForeign). Its card ranks the language tags; a film still on the bare 'foreign' tag falls back
+  // to TMDB's original_language, and only if most films have neither does the card rank production
+  // countries instead and label itself that way.
   var heroBreak=useMemo(function(){
     var rank=function(f,keysOf){var c={};f.forEach(function(e){keysOf(e).forEach(function(k){if(k)c[k]=(c[k]||0)+1})});
       return Object.keys(c).map(function(k){return{name:k,n:c[k]}}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name)})};
@@ -1078,13 +1098,21 @@ export default function Dashboard(){
     // a mainland one. 'xx' is TMDB for "no spoken language".
     var lang0=dn('language'),LANG_FIX={cn:'Cantonese',zh:'Mandarin',xx:'No language'};
     var lang=function(c){return LANG_FIX[c]||lang0(c)},region=dn('region');
-    var fo=ef.filter(function(e){return e.tags.indexOf('foreign')!==-1});
-    var withLang=fo.filter(function(e){var m=gMeta(e);return m&&m.original_language});
+    var fo=ef.filter(function(e){return isForeign(e,fullReg)});
+    var withLang=fo.filter(function(e){var m=gMeta(e);return gLangs(e.tags,fullReg).length||(m&&m.original_language)});
     var byLang=withLang.length>=fo.length*0.9;
+    // Dialects under their language: for each parent, how many of its films carry which dialect tag.
+    // The card shows the language as usual and lists these underneath, so "French 74" can say it
+    // includes three in Québécois without Québécois splitting French in two.
+    var withDialects=function(rows){var d={};fo.forEach(function(e){var seen={};e.tags.forEach(function(t){var x=fullReg[t];
+        if(!x||x.cat!=='language'||!x.parent||!x.parent.trim()||isEnglishTag(t,fullReg))return;var par=x.parent.trim(),nm=getDn(t,fullReg);
+        if(nm===par||seen[par+'|'+nm])return;seen[par+'|'+nm]=1;(d[par]=d[par]||{})[nm]=(d[par][nm]||0)+1})});
+      return rows.map(function(r){var m=d[r.name];if(!m)return r;
+        return Object.assign({},r,{sub:Object.keys(m).map(function(k){return{name:k,n:m[k]}}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name)})})})};
     return{
       friends:rank(ef,function(e){return gC(e.tags,fullReg)}),
       venues:rank(ef.filter(isT),function(e){var v=gV(e.tags,fullReg);return[v?getDn(v,fullReg):'Theater, venue untagged']}),
-      foreign:byLang?rank(fo,function(e){var m=gMeta(e);return[m&&m.original_language&&m.original_language!=='en'?lang(m.original_language):m&&m.original_language==='en'?'English (tagged foreign)':'Unknown']})
+      foreign:byLang?withDialects(rank(fo,function(e){var t=gLangs(e.tags,fullReg);if(t.length)return t;var m=gMeta(e);return[m&&m.original_language&&m.original_language!=='en'?lang(m.original_language):m&&m.original_language==='en'?'English (tagged foreign)':'Unknown']}))
         :rank(fo,function(e){var m=gMeta(e);return m&&m.countries?m.countries.split(', ').map(region):['Unknown']}),
       foreignBy:byLang?'language':'country',
       // Within a period nearly every rewatch is a single row, so counting them ranks nothing. The
@@ -1461,7 +1489,9 @@ export default function Dashboard(){
   var btnSecondary={background:'transparent',border:'0.5px solid '+N.borderStrong,borderRadius:4,color:N.inkSoft,padding:'4px 10px',fontSize:11,cursor:'pointer'};
   var btnPrimary={background:T.primary,border:'0.5px solid '+T.primary,borderRadius:4,color:T.chartTextColor||NEUTRAL.paper,padding:'6px 14px',fontSize:12,fontWeight:500,cursor:'pointer'};
 
-  var renderTagRow=function(t,showCheck){var e=fullReg[t]||{};return <div key={t} className="flex items-center gap-2 py-1" style={{borderBottom:'0.5px solid '+N.border}}>{showCheck&&<input type="checkbox" checked={!!tagSel[t]} onChange={function(){sTagSel(function(p){var n=Object.assign({},p);n[t]=!n[t];return n})}} style={{accentColor:T.primary}}/>}<div className="flex-1 text-xs truncate min-w-0" title={t} style={{color:N.inkSoft}}>{t}</div><div className="text-xs w-8 text-right shrink-0" style={{color:N.mutedSoft}}>{allTagCounts[t]||0}</div>{isAdmin?<select className="text-xs w-28 shrink-0" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4,color:N.inkSoft,padding:'2px 4px'}} value={e.cat||''} onChange={function(ev){doSetTag(t,ev.target.value)}}><option value="">—</option>{CATS.map(function(c){return <option key={c} value={c}>{CI[c].l}</option>})}</select>:<div className="text-xs w-28 shrink-0 text-right" style={{color:e.cat?N.inkSoft:N.mutedSoft}}>{e.cat?CI[e.cat].l:'—'}</div>}{isAdmin?<input className="text-xs w-28 shrink-0" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4,color:N.inkSoft,padding:'2px 4px'}} placeholder="Display name" value={e.dn||''} onChange={function(ev){doSetDn(t,ev.target.value)}}/>:<div className="text-xs w-28 shrink-0 text-right truncate" style={{color:N.muted}}>{e.dn||''}</div>}</div>};
+  var renderTagRow=function(t,showCheck){var e=fullReg[t]||{};return <div key={t} className="flex items-center gap-2 py-1" style={{borderBottom:'0.5px solid '+N.border}}>{showCheck&&<input type="checkbox" checked={!!tagSel[t]} onChange={function(){sTagSel(function(p){var n=Object.assign({},p);n[t]=!n[t];return n})}} style={{accentColor:T.primary}}/>}<div className="flex-1 text-xs truncate min-w-0" title={t} style={{color:N.inkSoft}}>{t}</div><div className="text-xs w-8 text-right shrink-0" style={{color:N.mutedSoft}}>{allTagCounts[t]||0}</div>{isAdmin?<select className="text-xs w-28 shrink-0" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4,color:N.inkSoft,padding:'2px 4px'}} value={e.cat||''} onChange={function(ev){doSetTag(t,ev.target.value)}}><option value="">—</option>{CATS.map(function(c){return <option key={c} value={c}>{CI[c].l}</option>})}</select>:<div className="text-xs w-28 shrink-0 text-right" style={{color:e.cat?N.inkSoft:N.mutedSoft}}>{e.cat?CI[e.cat].l:'—'}</div>}{isAdmin?<input className="text-xs w-28 shrink-0" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4,color:N.inkSoft,padding:'2px 4px'}} placeholder="Display name" value={e.dn||''} onChange={function(ev){doSetDn(t,ev.target.value)}}/>:<div className="text-xs w-28 shrink-0 text-right truncate" style={{color:N.muted}}>{e.dn||''}</div>}{e.cat==='language'&&(isAdmin?<input className="text-xs w-28 shrink-0" list="lang-parents" title="Counted as this language: set it when the tag is a dialect, e.g. isan → Thai" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4,color:N.inkSoft,padding:'2px 4px'}} placeholder="Dialect of…" value={e.parent||''} onChange={function(ev){doSetParent(t,ev.target.value)}}/>:<div className="text-xs w-28 shrink-0 text-right truncate" style={{color:N.muted}}>{e.parent?'→ '+e.parent:''}</div>)}</div>};
+  // Suggestions for the "Dialect of" box: every language tag's display name.
+  var langParentList=<datalist id="lang-parents">{Object.keys(fullReg).filter(function(t){return fullReg[t].cat==='language'}).map(function(t){return getDn(t,fullReg)}).filter(function(v,i,a){return a.indexOf(v)===i}).sort().map(function(v){return <option key={v} value={v}/>})}</datalist>;
 
   // Labels are not the ids. 'taste' cannot be renamed to 'ratings' in code without colliding
   // with the tag CATEGORY of the same name (getCat(t,reg)==='taste'), which is unrelated and
@@ -1726,7 +1756,7 @@ export default function Dashboard(){
 
   if(sI||(isAdmin&&!all.length))return(<div style={{background:N.paper,color:N.ink,minHeight:'100vh'}} className="p-4 md:p-10">{pwModal}{themePickerModal}<div className="max-w-4xl mx-auto"><div className="flex justify-between items-baseline mb-6 pb-3" style={{borderBottom:'0.5px solid '+N.border}}><div><div style={{fontSize:10,letterSpacing:'0.2em',color:N.muted,textTransform:'uppercase'}}>Import</div><div style={{fontSize:24,fontWeight:500,marginTop:4,color:N.ink}}>Letterboxd export</div></div>{all.length>0&&<button onClick={function(){sSI(false)}} style={btnSecondary}>{'\u2190'} Back</button>}</div><div className="p-10 text-center mb-3" style={{border:'1px dashed '+N.borderStrong,borderRadius:4,background:N.surface}}><input type="file" webkitdirectory="" directory="" multiple className="hidden" id="folderPick" onChange={function(e){var files=e.target.files;if(!files||!files.length)return;var found={};for(var i=0;i<files.length;i++){var rp=files[i].webkitRelativePath||"";var parts=rp.split("/");var inLists=parts.length===3&&parts[1]==="lists";if(parts.length!==2&&!inLists)continue;var fn=parts[parts.length-1].toLowerCase();if(inLists){var by=fn.match(/first-time-watches-of-(\d{4})/);if(by){if(!found.yearBest)found.yearBest=[];found.yearBest.push({file:files[i],year:parseInt(by[1])})}}if(fn==="diary.csv")found.diary=files[i];if(fn==="reviews.csv")found.reviews=files[i];if(fn==="watchlist.csv")found.watchlist=files[i];if(fn==="ratings.csv")found.ratings=files[i];if(inLists&&fn.indexOf("top-50-all-time")!==-1){if(!found.top50)found.top50=[];found.top50.push(files[i])}}var status=[];if(found.diary)status.push("diary.csv");if(found.reviews)status.push("reviews.csv");if(found.watchlist)status.push("watchlist.csv");if(found.ratings)status.push("ratings.csv");if(found.top50)status.push(found.top50.length+" top 50 lists");if(found.yearBest)status.push(found.yearBest.length+" yearly first-watch lists");sIR({pipe:"",w:[],e:[],count:0,status:status});if(found.diary){var r1=new FileReader();r1.onload=function(ev){sCsv(ev.target.result)};r1.readAsText(found.diary)}if(found.reviews){var r2=new FileReader();r2.onload=function(ev){var revs=parseReviews(ev.target.result);var yr2={};revs.forEach(function(x){yr2[x.name+"|||"+x.year]=x.yRating});sYRatings(yr2);saveRevs(revs)};r2.readAsText(found.reviews)}if(found.ratings){var r4=new FileReader();r4.onload=function(ev){var rats=parseRatings(ev.target.result);sAllRatings(rats);saveRatings(JSON.stringify(rats))};r4.readAsText(found.ratings)}if(found.top50){found.top50.forEach(function(file){var r5=new FileReader();r5.onload=function(ev){var fn3=file.name.toLowerCase();var ym=fn3.match(/(\d{4})/);var listYr=ym?parseInt(ym[1]):new Date().getFullYear();if(fn3.indexOf("version")===-1&&fn3.indexOf("top-50-all-time")!==-1)listYr=new Date().getFullYear();var films=parseTop50(ev.target.result);if(films.length>0){saveTop50(listYr,films);sTop50s(function(p){var n=p.filter(function(x){return x.year!==listYr});n.push({year:listYr,films:films});return n.sort(function(a,b){return a.year-b.year})})}};r5.readAsText(file)})}if(found.yearBest){found.yearBest.forEach(function(yb){var r6=new FileReader();r6.onload=function(ev){var films=parseTop50(ev.target.result);if(films.length>0){saveYearBest(yb.year,films);sYearBest(function(p){var n=Object.assign({},p);n[yb.year]=films;return n})}};r6.readAsText(yb.file)})}if(found.watchlist){var r3=new FileReader();r3.onload=function(ev){var wl=parseWatchlist(ev.target.result);saveWl(wl)};r3.readAsText(found.watchlist)}}}/><label htmlFor="folderPick" className="cursor-pointer"><div style={{fontSize:13,color:N.inkSoft,marginBottom:4}}>Select your Letterboxd export folder</div><div style={{fontSize:11,color:N.muted}}>Automatically finds diary.csv, reviews.csv, watchlist.csv</div></label></div>{iR&&iR.status&&iR.status.length>0&&<div className="flex gap-2 mb-3">{iR.status.map(function(s,i){return <div key={i} className="text-xs px-2 py-1" style={{background:N.surface,border:'0.5px solid '+T.primary,borderRadius:4,color:T.primary}}>{s}</div>})}</div>}{csv&&<div className="text-xs mb-2" style={{color:T.primary}}>{csv.split("\n").length} diary lines loaded</div>}<div className="flex gap-2 mb-3"><button onClick={doImport} disabled={!csv.trim()} style={Object.assign({},btnPrimary,{opacity:csv.trim()?1:0.4})}>Parse & save diary</button></div><div className="text-xs mb-3" style={{color:N.muted}}>Or upload files individually:</div><div className="grid grid-cols-3 gap-2 mb-3"><div className="p-3 text-center" style={{border:'0.5px solid '+N.border,borderRadius:4,background:N.surface}}><input type="file" accept=".csv" className="hidden" id="csvFile" onChange={function(e){var file=e.target.files&&e.target.files[0];if(!file)return;var reader=new FileReader();reader.onload=function(ev){sCsv(ev.target.result);sIR(null)};reader.readAsText(file)}}/><label htmlFor="csvFile" className="cursor-pointer text-xs" style={{color:N.inkSoft}}>diary.csv</label></div><div className="p-3 text-center" style={{border:'0.5px solid '+N.border,borderRadius:4,background:N.surface}}><input type="file" accept=".csv" className="hidden" id="wlFile" onChange={function(e){var file=e.target.files&&e.target.files[0];if(!file)return;var reader=new FileReader();reader.onload=function(ev){var wl=parseWatchlist(ev.target.result);saveWl(wl)};reader.readAsText(file)}}/><label htmlFor="wlFile" className="cursor-pointer text-xs" style={{color:N.inkSoft}}>watchlist.csv</label></div><div className="p-3 text-center" style={{border:'0.5px solid '+N.border,borderRadius:4,background:N.surface}}><input type="file" accept=".csv" className="hidden" id="revFile" onChange={function(e){var file=e.target.files&&e.target.files[0];if(!file)return;var reader=new FileReader();reader.onload=function(ev){var revs=parseReviews(ev.target.result);var yr2={};revs.forEach(function(x){yr2[x.name+"|||"+x.year]=x.yRating});sYRatings(yr2);saveRevs(revs)};reader.readAsText(file)}}/><label htmlFor="revFile" className="cursor-pointer text-xs" style={{color:N.inkSoft}}>reviews.csv</label></div></div>{iR&&iR.count>0&&<div className="mt-4 space-y-3"><div className="p-3 text-sm" style={{background:N.surface,border:'0.5px solid '+T.primary,borderRadius:4,color:T.primary}}>{iR.count} diary entries</div>{!iR.e.length&&<button onClick={function(){sSI(false)}} style={btnPrimary}>{'\u2192'} Continue</button>}</div>}{iR&&iR.e&&iR.e.length>0&&<div className="p-4 mt-3" style={{background:N.surface,border:'0.5px solid '+T.primary,borderRadius:4}}>{iR.e.map(function(e,i){return <div key={i} className="text-xs" style={{color:T.primary}}>{e}</div>})}</div>}</div></div>);
 
-  if(unclass>0&&isAdmin)return(<div style={{background:N.paper,color:N.ink,minHeight:'100vh'}} className="p-4 md:p-10">{pwModal}{themePickerModal}<div className="max-w-5xl mx-auto"><div className="mb-6 pb-3" style={{borderBottom:'0.5px solid '+N.border}}><div style={{fontSize:10,letterSpacing:'0.2em',color:N.muted,textTransform:'uppercase'}}>Tag registry</div><div style={{fontSize:24,fontWeight:500,marginTop:4,color:N.ink}}>Classify tags</div><div className="mt-2 text-sm" style={{color:N.inkSoft}}>{unclass} unsorted.</div></div><div className="flex flex-wrap gap-2 mb-4 items-center"><input style={Object.assign({},inputStyle,{flex:1,minWidth:192})} placeholder="Filter..." value={tagSearch} onChange={function(e){sTagSearch(e.target.value)}}/>{tagSelCount>0&&<div className="flex items-center gap-2 px-3 py-1.5" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}><span className="text-xs" style={{color:N.inkSoft}}>{tagSelCount} sel</span><select className="text-xs" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4,color:N.inkSoft,padding:'2px 4px'}} value={bulkCat} onChange={function(e){sBulkCat(e.target.value)}}><option value="">Assign...</option>{CATS.map(function(c){return <option key={c} value={c}>{CI[c].l}</option>})}</select><button onClick={doBulkTag} disabled={!bulkCat} style={Object.assign({},btnPrimary,{padding:'2px 8px',fontSize:11,opacity:bulkCat?1:0.4})}>Apply</button><button onClick={function(){sTagSel({})}} className="text-xs" style={{color:N.muted}}>Clear</button></div>}<button onClick={function(){var n={};tagFiltered.forEach(function(t){n[t]=true});sTagSel(n)}} style={btnSecondary}>Select visible</button></div>{tagGrouped._un.length>0&&<div className="p-4 mb-4" style={{background:N.surface,border:'0.5px solid '+N.borderStrong,borderRadius:4}}><div className="mb-2" style={{fontSize:13,fontWeight:500,color:N.ink}}>Unsorted ({tagGrouped._un.length})</div><div className="space-y-0">{tagGrouped._un.map(function(t){return renderTagRow(t,true)})}</div></div>}{CATS.map(function(cat){var tags=tagGrouped[cat];if(!tags||!tags.length)return null;return <div key={cat} className="p-4 mb-3" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}><div style={{fontSize:13,fontWeight:500,color:N.inkSoft,marginBottom:8}}>{CI[cat].l} ({tags.length})</div><div className="space-y-0 max-h-64 overflow-y-auto">{tags.map(function(t){return renderTagRow(t,true)})}</div></div>})}</div></div>);
+  if(unclass>0&&isAdmin)return(<div style={{background:N.paper,color:N.ink,minHeight:'100vh'}} className="p-4 md:p-10">{pwModal}{themePickerModal}{langParentList}<div className="max-w-5xl mx-auto"><div className="mb-6 pb-3" style={{borderBottom:'0.5px solid '+N.border}}><div style={{fontSize:10,letterSpacing:'0.2em',color:N.muted,textTransform:'uppercase'}}>Tag registry</div><div style={{fontSize:24,fontWeight:500,marginTop:4,color:N.ink}}>Classify tags</div><div className="mt-2 text-sm" style={{color:N.inkSoft}}>{unclass} unsorted.</div></div><div className="flex flex-wrap gap-2 mb-4 items-center"><input style={Object.assign({},inputStyle,{flex:1,minWidth:192})} placeholder="Filter..." value={tagSearch} onChange={function(e){sTagSearch(e.target.value)}}/>{tagSelCount>0&&<div className="flex items-center gap-2 px-3 py-1.5" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}><span className="text-xs" style={{color:N.inkSoft}}>{tagSelCount} sel</span><select className="text-xs" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4,color:N.inkSoft,padding:'2px 4px'}} value={bulkCat} onChange={function(e){sBulkCat(e.target.value)}}><option value="">Assign...</option>{CATS.map(function(c){return <option key={c} value={c}>{CI[c].l}</option>})}</select><button onClick={doBulkTag} disabled={!bulkCat} style={Object.assign({},btnPrimary,{padding:'2px 8px',fontSize:11,opacity:bulkCat?1:0.4})}>Apply</button><button onClick={function(){sTagSel({})}} className="text-xs" style={{color:N.muted}}>Clear</button></div>}<button onClick={function(){var n={};tagFiltered.forEach(function(t){n[t]=true});sTagSel(n)}} style={btnSecondary}>Select visible</button></div>{tagGrouped._un.length>0&&<div className="p-4 mb-4" style={{background:N.surface,border:'0.5px solid '+N.borderStrong,borderRadius:4}}><div className="mb-2" style={{fontSize:13,fontWeight:500,color:N.ink}}>Unsorted ({tagGrouped._un.length})</div><div className="space-y-0">{tagGrouped._un.map(function(t){return renderTagRow(t,true)})}</div></div>}{CATS.map(function(cat){var tags=tagGrouped[cat];if(!tags||!tags.length)return null;return <div key={cat} className="p-4 mb-3" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}><div style={{fontSize:13,fontWeight:500,color:N.inkSoft,marginBottom:8}}>{CI[cat].l} ({tags.length})</div><div className="space-y-0 max-h-64 overflow-y-auto">{tags.map(function(t){return renderTagRow(t,true)})}</div></div>})}</div></div>);
 
   if(!all.length&&!isAdmin)return(<div style={{background:N.paper,color:N.ink,minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center'}}>{pwModal}{themePickerModal}<div className="text-center"><div style={{fontSize:11,letterSpacing:'0.2em',color:N.muted,textTransform:'uppercase',marginBottom:12}}>Awaiting data</div><button onClick={function(){sShowPwModal(true)}} style={btnSecondary}>Admin</button></div></div>);
 
@@ -2430,6 +2460,7 @@ export default function Dashboard(){
     {/* ===== TAGS (admin) ===== */}
     {tab==='tags'&&isAdmin&&<div className="space-y-4">
       <input style={Object.assign({},inputStyle,{width:'100%'})} placeholder="Filter tags..." value={tagSearch} onChange={function(e){sTagSearch(e.target.value)}}/>
+      {langParentList}
       {CATS.map(function(cat){var tags=tagGroupedDash[cat];if(!tags||!tags.length)return null;return <div key={cat} className="p-4 mb-3" style={{background:N.surface,border:'0.5px solid '+N.border,borderRadius:4}}><div style={{fontSize:13,fontWeight:500,color:N.inkSoft,marginBottom:8}}>{CI[cat].l} ({tags.length})</div><div className="space-y-0 max-h-64 overflow-y-auto">{tags.map(function(t){return renderTagRow(t,false)})}</div></div>})}
     </div>}
     </TabErrorBoundary>
