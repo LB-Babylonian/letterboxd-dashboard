@@ -454,17 +454,29 @@ function SectionHead(p){var tc=useContext(TouchCtx);return <div className="flex 
 // as a profile rather than four unrelated numbers. When a year or range is selected, `base` is the
 // all-time share and draws as a tick: the fill against the tick is the comparison, so the card
 // never prints two percentages for one figure. The exact baseline is in the hover note.
+// Only one meter card at a time: the open one leaves its closer here, and the next to open calls it
+// first. Without this, the beat a card waits before closing let two cards overlap.
+var closeOpenMeter=null;
 function HeroMeter(p){
   var[open,sOpen]=useState(null);
+  // The row under the pointer: a row with dialects opens its "incl. ..." line only then, so the card
+  // reads as one line per language. Leaving the meter closes after a beat instead of at once, so
+  // the pointer can cross the gap onto the card and stay there.
+  var[hot,sHot]=useState(null),closeT=useRef(null);
+  var keep=function(){if(closeT.current){clearTimeout(closeT.current);closeT.current=null}};
+  var shut=useRef(null);shut.current=function(){keep();sOpen(null);sHot(null)};
+  var later=function(){keep();closeT.current=setTimeout(function(){shut.current()},140)};
+  var mine=useRef(function(){shut.current()}).current;
+  useEffect(function(){return function(){keep();if(closeOpenMeter===mine)closeOpenMeter=null}},[mine]);
   var pct=p.total?p.count/p.total*100:0,hasBase=p.base!=null;
   var rows=p.breakdown||[],has=rows.length>0;
   // The card is drawn into document.body at a fixed position: the hero frame clips its overflow
   // (for the theme's background art), so a card positioned inside it would be cut off at its edge.
-  var show=function(ev){if(!has)return;var r=ev.currentTarget.getBoundingClientRect();var w=260;sOpen({x:Math.max(8,Math.min(r.left,window.innerWidth-w-8)),y:r.bottom+8,w:w})};
+  var show=function(ev){if(!has)return;if(closeOpenMeter&&closeOpenMeter!==mine)closeOpenMeter();closeOpenMeter=mine;var r=ev.currentTarget.getBoundingClientRect();var w=260;sOpen({x:Math.max(8,Math.min(r.left,window.innerWidth-w-8)),y:r.bottom+8,w:w})};
   useEffect(function(){if(!open)return;var c=function(){sOpen(null)};window.addEventListener('scroll',c,true);return function(){window.removeEventListener('scroll',c,true)}},[open]);
   var top=rows.slice(0,10),rest=rows.slice(10),max=top.length?top[0].n:1;
   var restN=rest.reduce(function(s,r){return s+r.n},0);
-  return <div onMouseEnter={show} onMouseLeave={function(){sOpen(null)}} onClick={function(ev){if(!open)show(ev)}} style={Object.assign({cursor:has?'help':'default'},p.rule?{borderLeft:'1px solid '+p.cLabel,paddingLeft:12}:null)}>
+  return <div onMouseEnter={function(ev){keep();if(!open)show(ev)}} onMouseLeave={later} onClick={function(ev){if(!open)show(ev)}} style={Object.assign({cursor:has?'help':'default'},p.rule?{borderLeft:'1px solid '+p.cLabel,paddingLeft:12}:null)}>
     <div className="flex items-center gap-1.5" style={{marginBottom:4}}>
       <span style={{fontSize:9.5,letterSpacing:'0.14em',color:p.cLabel,textTransform:'uppercase',fontWeight:500}}>{p.label}</span>
       {/* The pill says "there is more here" before anyone hovers; it lights up while the card is open. */}
@@ -478,18 +490,18 @@ function HeroMeter(p){
       {hasBase&&<div style={{position:'absolute',top:0,height:12,width:2,borderRadius:1,left:'calc('+p.base+'% - 1px)',background:p.cMetric}}/>}
     </div>
     <div style={{fontSize:10.5,color:p.cSub,marginTop:3,fontVariantNumeric:'tabular-nums'}}>{p.count.toLocaleString()} films</div>
-    {open&&createPortal(<div style={{position:'fixed',left:open.x,top:open.y,width:open.w,zIndex:60,background:NEUTRAL.paper,border:'0.5px solid '+NEUTRAL.borderStrong,borderRadius:6,padding:'10px 12px',boxShadow:'0 8px 24px rgba(0,0,0,0.35)',pointerEvents:'none',fontFamily:fontOf('sans')}}>
+    {open&&createPortal(<div style={{position:'fixed',left:open.x,top:open.y,width:open.w,zIndex:60,background:NEUTRAL.paper,border:'0.5px solid '+NEUTRAL.borderStrong,borderRadius:6,padding:'10px 12px',boxShadow:'0 8px 24px rgba(0,0,0,0.35)',fontFamily:fontOf('sans'),cursor:'default'}} onMouseEnter={keep} onMouseLeave={later}>
       <div style={{fontSize:11,fontWeight:500,color:NEUTRAL.ink}}>{p.title}</div>
       <div style={{fontSize:10.5,color:NEUTRAL.muted,marginTop:2,fontVariantNumeric:'tabular-nums'}}>
         {Math.round(pct)}% of watches{hasBase?<span> {'·'} all-time average {Math.round(p.base)}%</span>:null}
       </div>
       <div className="space-y-1" style={{marginTop:8}}>
-        {top.map(function(r){return <div key={r.name}><div className="flex items-center gap-2" style={{fontSize:11}}>
-          <div className="truncate" style={{width:112,color:NEUTRAL.inkSoft}}>{r.name}</div>
+        {top.map(function(r){var o=r.sub&&hot===r.name;return <div key={r.name} onMouseEnter={function(){sHot(r.name)}} onMouseLeave={function(){sHot(null)}} onClick={function(){if(r.sub)sHot(o?null:r.name)}} style={{cursor:r.sub?'pointer':'default'}}><div className="flex items-center gap-2" style={{fontSize:11}}>
+          <div className="truncate" style={{width:112,color:NEUTRAL.inkSoft}}>{r.name}{r.sub&&<span aria-hidden="true" style={{color:NEUTRAL.mutedSoft,marginLeft:4,fontSize:9}}>{o?'\u25be':'\u25b8'}</span>}</div>
           <div className="flex-1" style={{height:4,borderRadius:2,background:NEUTRAL.surfaceAlt}}><div style={{height:4,borderRadius:2,width:(r.n/max*100)+'%',background:p.cFill}}/></div>
           <div style={{width:24,textAlign:'right',color:NEUTRAL.ink,fontVariantNumeric:'tabular-nums'}}>{r.n}</div>
         </div>
-        {r.sub&&<div style={{fontSize:10,color:NEUTRAL.muted,paddingLeft:10,marginTop:-1,fontVariantNumeric:'tabular-nums'}}>incl. {r.sub.map(function(x){return x.name+' '+x.n}).join(' \u00b7 ')}</div>}
+        {o&&<div className="space-y-0.5" style={{fontSize:10.5,color:NEUTRAL.muted,padding:'3px 0 3px 10px',fontVariantNumeric:'tabular-nums'}}>{(function(){var k=r.n-r.sub.reduce(function(t,x){return t+x.n},0);return k>0?[{name:r.name,n:k}].concat(r.sub):r.sub})().map(function(x){return <div key={x.name} className="flex"><span className="flex-1">{x.name}</span><span>{x.n}</span></div>})}</div>}
         </div>})}
       </div>
       {rest.length>0&&<div style={{fontSize:10.5,color:NEUTRAL.muted,marginTop:6}}>+ {rest.length} more {'\u00b7'} {restN} in all</div>}
@@ -1115,10 +1127,12 @@ export default function Dashboard(){
       foreign:byLang?withDialects(rank(fo,function(e){var t=gLangs(e.tags,fullReg);if(t.length)return t;var m=gMeta(e);return[m&&m.original_language&&m.original_language!=='en'?lang(m.original_language):m&&m.original_language==='en'?'English (tagged foreign)':'Unknown']}))
         :rank(fo,function(e){var m=gMeta(e);return m&&m.countries?m.countries.split(', ').map(region):['Unknown']}),
       foreignBy:byLang?'language':'country',
-      // Within a period nearly every rewatch is a single row, so counting them ranks nothing. The
-      // card ranks the films rewatched in the period by how many times each has been seen in all.
-      rewatched:(function(){var seen={};all.forEach(function(e){var k=e.name+'|||'+e.year;seen[k]=(seen[k]||0)+1});var pick={};
-        ef.forEach(function(e){if(e.rewatch)pick[e.name+'|||'+e.year]=e.name});
+      // Of the films watched in the period, the ones seen most often overall: the old favourites
+      // that come back every year. Rango, seen once a year, is the case it is for -- counted inside a
+      // single year it would be 1 like everything else. The number is the all-time count of diary
+      // entries, which is why the card's title says "all time"; a film seen only once is left out.
+      rewatched:(function(){var seen={},pick={};all.forEach(function(e){var k=e.name+'|||'+e.year;seen[k]=(seen[k]||0)+1});
+        ef.forEach(function(e){var k=e.name+'|||'+e.year;if(seen[k]>1)pick[k]=e.name});
         return Object.keys(pick).map(function(k){return{name:pick[k],n:seen[k]}}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name)})})()
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1895,7 +1909,7 @@ export default function Dashboard(){
             {[{label:'With friends',count:stats.fr,base:100-statsAll.alone,title:'Who with',rows:heroBreak.friends},
               {label:'Theater',count:stats.th,base:statsAll.th,title:'Which theaters',rows:heroBreak.venues},
               {label:'Foreign',count:stats.fo,base:statsAll.fo,title:heroBreak.foreignBy==='language'?'Which languages':'Which countries',rows:heroBreak.foreign},
-              {label:'Rewatches',count:stats.rw,base:iRW?statsAll.rw:null,title:'Most rewatched',rows:heroBreak.rewatched}
+              {label:'Rewatches',count:stats.rw,base:iRW?statsAll.rw:null,title:wholeDiary?'Most seen':'Most seen, all time',rows:heroBreak.rewatched}
             ].map(function(m){return <HeroMeter key={m.label} label={m.label} count={m.count} total={stats.total} title={m.title} breakdown={m.rows}
               base={wholeDiary?null:m.base}
               figFont={T.figureFont} figWeight={T.figureWeight} cLabel={heroDescriptorC} cMetric={heroMetricC} cSub={heroSubC} cFill={T.fillColor||T.primary} rule={T.meterRule}
