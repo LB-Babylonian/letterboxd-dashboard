@@ -67,20 +67,20 @@ var NEG='#C8806B';
 // Secondary is optional and used for accents (e.g. labels).
 // ============================================================
 var THEMES=[
+  // Theme images live in public/themes and are cached for a year (vercel.json): replace one
+  // under a new filename, and update its entry in index.html's preload list to match.
     {id:'neutral',name:'Default',dark:true,paper:'#14181C',surface:'#1C2228',surfaceAlt:'#242A31',border:'#2C333B',borderStrong:'#3D4550',ink:'#FFFFFF',inkSoft:'#99AABB',muted:'#667788',mutedSoft:'#4A5560',primary:'#3DC25A',secondary:'#F18027',chartTextColor:'#14181C',gradient:['#14181C','#181D22','#1C2228'],accentTh:'#3DC25A',accentRt:'#F18027',accentPct:'#52AAD5',dots:['#3DC25A','#F18027','#52AAD5'],metricColor:'#FFFFFF',descriptorColor:'#667788',subColor:'#99AABB'},
-  {id:'matrix',name:'Matrix',dark:true,paper:'#000000',surface:'#050B05',surfaceAlt:'#0B170B',border:'#0B270B',borderStrong:'#0F3A0F',ink:'#00FF55',inkSoft:'#00CC44',muted:'#008833',mutedSoft:'#005522',primary:'#00FF55',secondary:'#FF1A1A',gradient:['#000000','#000000','#000000'],accentTh:'#00FF55',accentRt:'#00FF55',accentPct:'#FF1A1A',dots:['#00FF55','#FF1A1A','#FFFFFF'],glow:'#00FF55',chartTextColor:'#000000',metricColor:'#00FF55',descriptorColor:'#7FE0A0',subColor:'#B8F0C8',fillColor:'#00FF55',barColor:'#00C846',barDim:0.45,barHot:'#D8FFE0',heroBorder:'0.5px solid #0F3A0F',rain:'#00C846',figureFont:'mono',figureWeight:700,touch:{sectionFont:'"JetBrains Mono", ui-monospace, monospace',sectionStyle:{textTransform:'uppercase',letterSpacing:'0.12em',fontSize:13}}},
-  {id:'br2049',name:'Blade Runner 2049',dark:true,paper:'#180F2A',surface:'#221842',surfaceAlt:'#2A1F55',border:'#3A2A6A',borderStrong:'#4A3590',ink:'#F0C79A',inkSoft:'#E0945C',muted:'#A878A0',mutedSoft:'#7050A0',primary:'#E0258A',secondary:'#FF8030',gradient:['#10082A','#1A1140','#240F3A'],accentTh:'#E0258A',accentRt:'#E0258A',accentPct:'#FF8030',dots:['#E0258A','#FF8030','#5570B8'],glow:'#FF2D9A',metricColor:'#FFFFFF',descriptorColor:'#C9B4E8',subColor:'#E8DAF5',chartTextColor:'#FFFFFF',fillColor:'#FF5CB8',barColor:'#8A6BE0',barDim:0.55,barHot:'#FF5CB8',heroBorder:'0.5px solid #3A2A6A',heroBg:'linear-gradient(160deg, #0C0624 0%, #170E3A 60%, #220C36 100%)',heroImg:{src:'/themes/br2049-rain.jpg',blur:14,wash:'rgba(14,6,34,0.5)'},figureFont:'iceberg',figureWeight:400,touch:{sectionFont:'"Iceberg", "Orbitron", sans-serif',sectionStyle:{textTransform:'uppercase',letterSpacing:'0.2em',fontSize:14}}},
+  {id:'matrix',name:'Matrix',dark:true,paper:'#000000',surface:'#050B05',surfaceAlt:'#0B170B',border:'#0B270B',borderStrong:'#0F3A0F',ink:'#00FF55',inkSoft:'#00CC44',muted:'#008833',mutedSoft:'#005522',primary:'#00FF55',secondary:'#FF1A1A',gradient:['#000000','#000000','#000000'],accentTh:'#00FF55',accentRt:'#00FF55',accentPct:'#FF1A1A',dots:['#00FF55','#FF1A1A','#FFFFFF'],glow:'#00FF55',chartTextColor:'#000000',metricColor:'#00FF55',descriptorColor:'#7FE0A0',subColor:'#B8F0C8',fillColor:'#00FF55',barColor:'#00C846',barDim:0.45,barHot:'#D8FFE0',tickColor:'#FF2E2E',heroBorder:'0.5px solid #0F3A0F',rain:'#00C846',figureFont:'mono',figureWeight:700,touch:{sectionFont:'"JetBrains Mono", ui-monospace, monospace',sectionStyle:{textTransform:'uppercase',letterSpacing:'0.12em',fontSize:13}}},
   {id:'amelie',name:'Amélie',dark:false,paper:'#2A4F2A',surface:'#345A34',surfaceAlt:'#3E6A3E',border:'#3E5F3E',borderStrong:'#5A7A5A',ink:'#E8AC2F',inkSoft:'#D89A1A',muted:'#B0985A',mutedSoft:'#85734A',primary:'#D2302A',secondary:'#E8AC2F',gradient:['#2F6B3A','#2F6B3A','#2F6B3A'],accentTh:'#E8AC2F',accentRt:'#E8AC2F',accentPct:'#C42820',dots:['#E8AC2F','#C42820','#2A4F2A'],metricColor:'#F7EBCF',descriptorColor:'#F0DDB0',subColor:'#EBDDB8',chartTextColor:'#FFFFFF',fillColor:'#E0352E',barColor:'#143A22',barDim:0.8,barHot:'#E0352E',heroBorder:'none',eye:'/themes/amelie-gnome.png',eyeLarge:true,figureFont:'handwrite',figureWeight:700,touch:{sectionFont:'"Caveat", "Marker Felt", cursive',sectionStyle:{fontSize:24,letterSpacing:'0'}}},
   {id:'lalaland',name:'La La Land',dark:true,paper:'#0E1B39',surface:'#1B274B',surfaceAlt:'#232F56',border:'#2F406C',borderStrong:'#42538B',ink:'#F5F0E6',inkSoft:'#E8E0CE',muted:'#8D9BC4',mutedSoft:'#61719C',primary:'#F2C230',secondary:'#F5F0E6',gradient:['#0A1A3F','#162553','#1E2D5E'],accentTh:'#F5F0E6',accentRt:'#F5F0E6',accentPct:'#1A2D5A',dots:['#F5F0E6','#FFD85A','#1A2D5A'],metricColor:'#FFFFFF',descriptorColor:'#DCD6EE',subColor:'#EFE9F7',titleColor:'#1A2D5A',chartTextColor:'#0A0F33',fillColor:'#F2C230',barColor:'#C9C2F0',barDim:0.5,barHot:'#F2C230',heroBorder:'none',heroBg:'url(/themes/lalaland-sky.jpg) center / cover no-repeat, linear-gradient(to bottom, #0A0F33 0%, #141B52 38%, #23246E 66%, #3A2A82 86%, #5A3190 100%)',figureFont:'artdeco',figureWeight:400,touch:{sectionFont:'"Limelight", "Poiret One", "Playfair Display", serif'}},
   {id:'budapest',name:'Grand Budapest',dark:false,paper:'#F5BFC8',surface:'#F5BFC8',surfaceAlt:'#F5BFC8',border:'#D8859A',borderStrong:'#8B4A6B',ink:'#5B2A4A',inkSoft:'#7B3D5C',muted:'#9C796D',mutedSoft:'#B59A8A',primary:'#8B4A6B',secondary:'#E8C97A',gradient:['#F5BFC8','#F5BFC8','#F5BFC8'],accentTh:'#8B4A6B',accentRt:'#8B4A6B',accentPct:'#E8C97A',dots:['#8B4A6B','#E8C97A','#5B2A4A'],subColor:'#8B4A6B',frame:'/themes/budapest-frame.png',frameSlice:340,frameWidth:92,figureFont:'cinzel',touch:{sectionFont:'"Cinzel", Georgia, serif',card:{border:'none',borderTop:'3px double #4A5560',borderRadius:0}}},
   {id:'mood',name:'In the Mood for Love',dark:true,paper:'#5E0710',surface:'#6E0A15',surfaceAlt:'#7E0E1A',border:'#3A0408',borderStrong:'#2A0306',ink:'#F3E6C8',inkSoft:'#E6D2A8',muted:'#D8A88A',mutedSoft:'#A86A5A',primary:'#C8302A',secondary:'#E2B65E',gradient:['#7A0A14','#62070F','#45040B'],accentTh:'#E2B65E',accentRt:'#E2B65E',accentPct:'#2A5A38',dots:['#E2B65E','#2A5A38','#F3E6C8'],metricColor:'#F3E6C8',descriptorColor:'#E2B65E',subColor:'#F0DFC0',chartTextColor:'#FFFFFF',fillColor:'#E2B65E',barColor:'#E2B65E',barDim:0.45,barHot:'#F3E6C8',heroBorder:'none',heroBg:'linear-gradient(to right, rgba(24,2,5,0.3) 0%, rgba(24,2,5,0.3) 38%, rgba(24,2,5,0.62) 70%, rgba(24,2,5,0.5) 100%), url(/themes/mood-curtain.jpg) center 40% / cover no-repeat, #45040B',figureFont:'serif',figureWeight:500,touch:{sectionFont:'"Playfair Display", Georgia, serif',sectionStyle:{fontStyle:'italic',fontWeight:500,letterSpacing:'0.01em',fontSize:22}}},
   {id:'interstellar',name:'Interstellar',dark:true,paper:'#000000',surface:'#0A0A0A',surfaceAlt:'#141414',border:'#2A2A2A',borderStrong:'#3A3A3A',ink:'#F0F4F8',inkSoft:'#D0D8E0',muted:'#A89F92',mutedSoft:'#6A645C',primary:'#E8A75E',secondary:'#FFFFFF',gradient:['#000000','#000000','#000000'],accentTh:'#E8A75E',accentRt:'#FFFFFF',accentPct:'#FFFFFF',dots:['#FFFFFF','#E8A75E','#FF8C28'],titleColor:'#E8A75E',metricColor:'#FFFFFF',descriptorColor:'#BDB3A5',subColor:'#D8D0C4',chartTextColor:'#000000',fillColor:'#F2C08A',barColor:'#FFFFFF',barDim:0.3,barHot:'#F2C08A',horizon:{src:'/themes/gargantua.png',disk:0.527},figureFont:'bungeeInline',figureWeight:400,touch:{sectionFont:'"Inter", ui-sans-serif, system-ui, sans-serif',sectionStyle:{textTransform:'uppercase',letterSpacing:'0.24em',fontSize:12,fontWeight:500}}},
   {id:'killbill',name:'Kill Bill',dark:false,paper:'#FFD400',surface:'#FFD400',surfaceAlt:'#FFD400',border:'#1A0A05',borderStrong:'#1A0A05',ink:'#1A0A05',inkSoft:'#3A1A0A',muted:'#7A4810',mutedSoft:'#8B5510',primary:'#E10510',secondary:'#1A0A05',gradient:['#FFD400','#FFD400','#FFD400'],accentTh:'#E10510',accentRt:'#E10510',accentPct:'#1A0A05',dots:['#E10510','#1A0A05','#FFD400'],metricColor:'#1A0A05',subColor:'#1A0A05',descriptorColor:'#1A0A05',barColor:'#1A0A05',barDim:0.85,barHot:'#E10510',stripe:'#1A0A05',spatter:'/themes/killbill-spatter.png',figureFont:'anton',figureWeight:400,touch:{sectionFont:'"Anton", Impact, "Arial Black", sans-serif',card:{border:'none',borderTop:'4px solid #667788',borderRadius:0}}},
-  {id:'akira',name:'Akira',dark:true,paper:'#0E0C0C',surface:'#0E0C0C',surfaceAlt:'#1A1414',border:'#3A2A2A',borderStrong:'#5A3A3A',ink:'#FFFFFF',inkSoft:'#D8D8D8',muted:'#A8A8A8',mutedSoft:'#707070',primary:'#D7261E',secondary:'#0096CF',gradient:['#0E0C0C','#0E0C0C','#0E0C0C'],accentTh:'#D7261E',accentRt:'#D7261E',accentPct:'#0096CF',dots:['#D7261E','#0096CF','#FFFFFF'],titleColor:'#D7261E',metricColor:'#FFFFFF',descriptorColor:'#E0E0E0',subColor:'#C8C8C8',barColor:'#D7261E',barDim:0.7,barHot:'#0096CF',eye:'/themes/akira-pill.png',figureFont:'japdisplay',figureWeight:400,touch:{sectionFont:'"JetBrains Mono", ui-monospace, monospace',sectionStyle:{textTransform:'uppercase',letterSpacing:'0.16em',fontSize:13}}},
   {id:'mrfox',name:'Fantastic Mr. Fox',dark:false,paper:'#B8561E',surface:'#B8561E',surfaceAlt:'#A44A18',border:'#5A2E10',borderStrong:'#3A1E0A',ink:'#FFF1D6',inkSoft:'#F5DDB0',muted:'#E8C48A',mutedSoft:'#D9A86A',primary:'#E0892E',secondary:'#F2C14E',gradient:['#B8561E','#B8561E','#B8561E'],accentTh:'#F2C14E',accentRt:'#F2C14E',accentPct:'#3A1E0A',dots:['#F2C14E','#3A1E0A','#FFF1D6'],metricColor:'#FFF1D6',descriptorColor:'#FFD98A',subColor:'#FFF1D6',chartTextColor:'#1A0E05',fillColor:'#F2C14E',barColor:'#3A1E0A',barDim:1,barHot:'#F2C14E',heroBorder:'none',heroBg:'linear-gradient(to bottom, rgba(60,22,6,0) 55%, rgba(60,22,6,0.55) 100%), url(/themes/mrfox-farms.jpg) center 40% / cover no-repeat, #8A3A16',figureFont:'jost',figureWeight:700,touch:{sectionFont:'"Jost", "Futura", "Avenir", sans-serif',sectionStyle:{textTransform:'uppercase',letterSpacing:'0.14em',fontWeight:600}}},
   {id:'space2001',name:'2001: A Space Odyssey',dark:true,paper:'#000000',surface:'#000000',surfaceAlt:'#0A0A0A',border:'#3A3A3A',borderStrong:'#5A5A5A',ink:'#FFFFFF',inkSoft:'#D0D0D0',muted:'#8A8A8A',mutedSoft:'#5A5A5A',primary:'#E0100A',secondary:'#FF6510',gradient:['#000000','#000000','#000000'],accentTh:'#E0100A',accentRt:'#FF6510',accentPct:'#1A4A85',dots:['#E0100A','#FF6510','#FFD428'],metricColor:'#FFFFFF',descriptorColor:'#9A9A9A',subColor:'#C8C8C8',barColor:'#FFFFFF',barDim:0.4,barHot:'#E0100A',eye:'/themes/hal-eye.jpg',eyeBlend:'lighten',figureFont:'jost',figureWeight:500,touch:{sectionFont:'"Jost", "Futura", "Avenir", sans-serif',sectionStyle:{textTransform:'uppercase',letterSpacing:'0.18em',fontSize:13}}},
-  {id:'lighthouse',name:'The Lighthouse',dark:false,paper:'#D9D6CE',surface:'#CCC9C1',surfaceAlt:'#B8B5AD',border:'#1A1410',borderStrong:'#1A1410',ink:'#1A1410',inkSoft:'#3A3530',muted:'#5A554F',mutedSoft:'#7A7570',primary:'#E8E4DA',secondary:'#1A1410',gradient:['#D9D6CE','#D9D6CE','#D9D6CE'],accentTh:'#1A1410',accentRt:'#1A1410',accentPct:'#1A1410',dots:['#1A1410','#5A554F','#E8A82A'],chartTextColor:'#1A1410',metricColor:'#14110E',descriptorColor:'#2A2622',subColor:'#3A3530',fillColor:'#1A1410',barColor:'#1A1410',barDim:0.6,heroBorder:'none',heroBg:'linear-gradient(rgba(236,233,226,0.35), rgba(236,233,226,0.35)), url(/themes/lighthouse-log.jpg) center / cover no-repeat, #D9D6CE',figureFont:'blackletter',figureWeight:400,touch:{sectionFont:'"IM Fell English", "Bodoni Moda", Georgia, serif',sectionStyle:{fontSize:20,letterSpacing:'0.01em'}}},
-  {id:'substance',name:'The Substance',dark:false,paper:'#FFFFFF',surface:'#F5F5F0',surfaceAlt:'#EAEAE0',border:'#000000',borderStrong:'#000000',ink:'#000000',inkSoft:'#1A1A1A',muted:'#3A3A3A',mutedSoft:'#5A5A5A',primary:'#7BC828',secondary:'#FFE026',accentTh:'#7BC828',accentRt:'#7BC828',accentPct:'#D8281A',dots:['#7BC828','#FFE026','#D8281A'],gradient:['#FFFFFF','#FFFFFF','#FFFFFF'],metricColor:'#000000',descriptorColor:'#000000',subColor:'#1A1A1A',barColor:'#000000',barDim:0.85,barHot:'#7BC828',heroBorder:'1.5px solid #000000',heroRadius:0,meterRule:true,figureFont:'anton',figureWeight:400,touch:{sectionFont:'"Inter", ui-sans-serif, system-ui, sans-serif',sectionStyle:{textTransform:'uppercase',letterSpacing:'0.22em',fontSize:12,fontWeight:600},card:{border:'none',borderTop:'1px solid #99AABB',borderRadius:0}}},
+  {id:'lighthouse',name:'The Lighthouse',dark:false,paper:'#D9D6CE',surface:'#CCC9C1',surfaceAlt:'#B8B5AD',border:'#1A1410',borderStrong:'#1A1410',ink:'#1A1410',inkSoft:'#3A3530',muted:'#5A554F',mutedSoft:'#7A7570',primary:'#E8E4DA',secondary:'#1A1410',gradient:['#D9D6CE','#D9D6CE','#D9D6CE'],accentTh:'#1A1410',accentRt:'#1A1410',accentPct:'#1A1410',dots:['#1A1410','#5A554F','#E8A82A'],chartTextColor:'#1A1410',metricColor:'#F4F2EC',descriptorColor:'#D6D3CC',subColor:'#C9C6BF',fillColor:'#F4F2EC',tickColor:'#FFD98A',barColor:'#E9E6DF',barDim:0.7,barHot:'#FFFFFF',heroBorder:'none',heroBg:'#26272A',scene:{src:'/themes/lighthouse-sea.jpg',ratio:3.5,lamp:[8.85,18.6]},figureFont:'oldserif',figureWeight:400,touch:{sectionFont:'"IM Fell English", "Bodoni Moda", Georgia, serif',sectionStyle:{fontSize:20,letterSpacing:'0.01em'}}},
+  {id:'substance',name:'The Substance',dark:false,paper:'#FFFFFF',surface:'#F5F5F0',surfaceAlt:'#EAEAE0',border:'#000000',borderStrong:'#000000',ink:'#000000',inkSoft:'#1A1A1A',muted:'#3A3A3A',mutedSoft:'#5A5A5A',primary:'#7BC828',secondary:'#FFE026',accentTh:'#7BC828',accentRt:'#7BC828',accentPct:'#D8281A',dots:['#7BC828','#FFE026','#D8281A'],gradient:['#FFFFFF','#FFFFFF','#FFFFFF'],metricColor:'#000000',descriptorColor:'#000000',subColor:'#1A1A1A',barColor:'#000000',barDim:0.85,barHot:'#7BC828',heroBorder:'1.5px solid #000000',heroBg:'url(/themes/substance-floor-2.jpg) 34% center / cover no-repeat, #F2F2F0',heroRadius:0,meterRule:true,figureFont:'anton',figureWeight:400,touch:{sectionFont:'"Inter", ui-sans-serif, system-ui, sans-serif',sectionStyle:{textTransform:'uppercase',letterSpacing:'0.22em',fontSize:12,fontWeight:600},card:{border:'none',borderTop:'1px solid #99AABB',borderRadius:0}}},
   {id:'barbie',name:'Barbie',dark:false,paper:'#F5C0D5',surface:'#F0AECA',surfaceAlt:'#EA9CC0',border:'#C8225A',borderStrong:'#8B1A4A',ink:'#8B1A4A',inkSoft:'#A82058',muted:'#B0386A',mutedSoft:'#C8588A',primary:'#E62F7A',secondary:'#8B1A4A',gradient:['#F5C0D5','#F0AECA','#EA9CC0'],accentTh:'#E62F7A',accentRt:'#E62F7A',accentPct:'#8B1A4A',dots:['#E62F7A','#FFE85A','#8FCEEB'],metricColor:'#D0146F',descriptorColor:'#8B1A4A',subColor:'#8B1A4A',barColor:'#E62F7A',barDim:0.65,barHot:'#8B1A4A',frame:'/themes/barbie-frame.jpg',frameSlice:190,frameWidth:64,frameRepeat:'stretch',framePad:'px-[60px] pt-[60px] pb-[56px] md:px-[68px] md:pt-[60px] md:pb-[56px]',figureFont:'jost',figureWeight:700,touch:{card:{borderRadius:14}}}
 ];
 var THEME_BY_ID={};THEMES.forEach(function(t){THEME_BY_ID[t.id]=t});
@@ -129,17 +129,15 @@ var FIGURE_FONT='sans';
 var THEME_COPY={
   neutral:{masthead:'\u2014 Issue No. {total} \u00b7 {year} \u2014',title:'A year at the movies',heroLabel:'Films logged',heroSuffix:'{n|more|less} than last year',fonts:{hero:'serif',label:'sans',title:'serif'}},
   matrix:{siteTitle:'The One’s Letterboxd',masthead:'$ ./films --year {year}',title:'> rendering archive...',heroLabel:'Red pills taken',heroSuffix:'{n|more|less} than last year',fonts:{hero:'mono',label:'sans',title:'mono'}},
-  br2049:{siteTitle:'Cells Interlinked Within Letterboxd',masthead:'— REPLICANT LOG —',title:'Memories archived',heroLabel:'Miracles witnessed',heroSuffix:'{n|more|less} than last year',fonts:{hero:'iceberg',label:'sans',title:'iceberg'}},
   amelie:{siteTitle:'Le fabuleux Letterboxd de Babylonian',masthead:'~ Le cinéma fabuleux de ~',title:'Babylonian Poulain',heroLabel:'Petits bonheurs',heroSuffix:'soit {n|de plus|de moins} !',fonts:{hero:'handwrite',label:'sans',title:'handwrite'}},
   lalaland:{siteTitle:'Seb’s Letterboxd (Jazz Only)',masthead:'— City of stars —',title:'a year in pictures',heroLabel:'Dreams chased',heroSuffix:'{n|more|less} than last year',fonts:{hero:'artdeco',label:'sans',title:'artdeco'}},
   budapest:{siteTitle:'Monsieur Gustave’s Letterboxd',masthead:'— ★ —',title:'The Grand Cinema Archive',heroLabel:'Items in the registry',heroSuffix:'— a most extraordinary year, {n|more|less} —',fonts:{hero:'cinzel',label:'serif',title:'cinzel'}},
   mood:{siteTitle:'Room 2046’s Letterboxd',masthead:'— 花樣年華 —',title:'那些逸去的年华 · Those vanished years',heroLabel:'Glances exchanged',heroSuffix:'{n|more|less} than last year',fonts:{hero:'serif',label:'sans',title:'serif'}},
   interstellar:{siteTitle:'TARS’ Letterboxd, 23 Years Late',masthead:'LOG · CYCLE {year}',title:'Do not go gentle',heroLabel:'Light-years traversed',heroSuffix:'{n|more|less} than last year',fonts:{hero:'bungeeInline',label:'sans',title:'bungeeInline'}},
   killbill:{siteTitle:'The Bride’s Letterboxd',masthead:'VOL. IV · {year}',title:"The Bride's catalog",heroLabel:'{period} · Names crossed off',fonts:{hero:'anton',label:'sans',title:'anton'}},
-  akira:{siteTitle:'Neo-Tokyo’s Letterboxd',masthead:'// NEO-TOKYO · {year}',title:'アーカイブ ARCHIVE',heroLabel:'{period} · Bikes drifted',heroSuffix:'{n|more|less} than last year',fonts:{hero:'japdisplay',label:'sans',title:'japdisplay'}},
   mrfox:{siteTitle:'Fantastic Mr. Boxd',masthead:'',title:'',heroLabel:'Chickens stolen',heroSuffix:'{n|more|less} than last year',fonts:{hero:'jost',label:'sans',title:'jost'}},
   space2001:{siteTitle:'Space Baby’s Letterboxd',masthead:'DISCOVERY ONE / {year}',title:'The Annual Mission Log',heroLabel:'Monoliths approached',heroSuffix:'{n|more|less} than last mission',fonts:{hero:'jost',label:'jost',title:'jost'}},
-  lighthouse:{siteTitle:'The Keeper’s Logbook',masthead:'— LOG · MMXXV —',title:"Why'd ye spill yer beans?",heroLabel:'Watches kept',heroSuffix:'{n|more|less} than last year',fonts:{hero:'blackletter',label:'sans',title:'oldserif'}},
+  lighthouse:{siteTitle:'The Keeper’s Logbook',masthead:'— LOG · MMXXV —',title:"Why'd ye spill yer beans?",heroLabel:'Watches kept',heroSuffix:'{n|more|less} than last year',fonts:{hero:'oldserif',label:'oldserif',title:'oldserif'}},
   substance:{siteTitle:'Monstro Elisasue’s Letterboxd',masthead:'— THE SUBSTANCE® —',title:'A better version of yourself',heroLabel:'Doses administered',heroSuffix:'{n|more|less} than last year',unit:'units',strip:['The Substance®','Activator · {period}'],fonts:{hero:'anton',label:'sans',title:'serif'}},
   barbie:{siteTitle:'Barbie’s Letterboxd',masthead:'— BARBIELAND · {year} —',title:'Hi Barbie! Hi Babylonian!',heroLabel:'Outfits worn',heroSuffix:'{n|more|less} than last year',fonts:{hero:'script',label:'jost',title:'script'}}
 };
@@ -169,14 +167,6 @@ var ThemeOrnament=function(p){var T=p.T;var id=T.id;
     }
     return <div style={Object.assign({},orn,{top:0,right:0,bottom:0,width:'55%',opacity:0.42,overflow:'hidden'})}>
       {strands.map(function(s,i){return <div key={i} style={{position:'absolute',top:-50,left:s.left,color:T.primary,fontFamily:FONT_MAP.mono,fontSize:13,letterSpacing:'0.08em',lineHeight:1.15,animation:'matrixfall '+s.dur+'s linear infinite',animationDelay:s.delay+'s',whiteSpace:'pre',textShadow:'0 0 6px '+T.primary+'aa'}}>{s.chars}</div>})}
-    </div>;
-  }
-
-  // BLADE RUNNER 2049 — denser rain (16 strands instead of 8, more visible)
-  if(id==='br2049'){
-    var rs=[];for(var k=0;k<16;k++)rs.push({left:(k*6.2)+'%',dur:(2+(k%4)*0.5),delay:-k*0.25});
-    return <div style={Object.assign({},orn,{top:0,right:0,bottom:0,width:'55%',opacity:0.32,overflow:'hidden'})}>
-      {rs.map(function(s,i){return <div key={i} style={{position:'absolute',top:-50,left:s.left,width:1.2,height:'140%',background:'linear-gradient(180deg, transparent 0%, '+T.primary+'ee 50%, transparent 100%)',animation:'brrain '+s.dur+'s linear infinite',animationDelay:s.delay+'s'}}/>})}
     </div>;
   }
 
@@ -222,7 +212,7 @@ var ThemeOrnament=function(p){var T=p.T;var id=T.id;
 };
 
 // Inject CSS animations once
-var ANIM_CSS='@keyframes matrixfall{0%{transform:translateY(-30%)}100%{transform:translateY(140%)}}@keyframes brrain{0%{transform:translateY(-30%)}100%{transform:translateY(120%)}}@keyframes halpulse{0%,100%{opacity:0.85;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}@keyframes trinitybreathe{0%,100%{opacity:0.6}50%{opacity:1}}'
+var ANIM_CSS='@keyframes lhbeam{0%,100%{opacity:0;transform:scaleY(0.35)}45%{opacity:1;transform:scaleY(1)}60%{opacity:0.9;transform:scaleY(0.9)}80%{opacity:0;transform:scaleY(0.4)}}@keyframes lhflare{0%,100%{opacity:0.35;transform:scale(0.6)}50%{opacity:1;transform:scale(1.25)}80%{opacity:0.35;transform:scale(0.6)}}@media (prefers-reduced-motion: reduce){.lh-beam{animation:none!important;opacity:0.5}}@keyframes matrixfall{0%{transform:translateY(-30%)}100%{transform:translateY(140%)}}@keyframes halpulse{0%,100%{opacity:0.85;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}@keyframes trinitybreathe{0%,100%{opacity:0.6}50%{opacity:1}}'
   +'.lb-link{text-decoration:none;transition:opacity .15s}'
   +'.lb-link:hover{opacity:0.78}';
 
@@ -378,9 +368,8 @@ function gV(tags,reg){for(var i=0;i<tags.length;i++){var c=getCat(tags[i],reg);i
 function gC(tags,reg){var r=[];for(var i=0;i<tags.length;i++){if(getCat(tags[i],reg)==='friend')r.push(getDn(tags[i],reg))}return r}
 // LANGUAGE TAGS — a film's main language is a tag filed under the 'language' category in the tag
 // admin ('french', 'japanese', ...). Its display name is what the Foreign card lists, so 'cantonese'
-// can read "Cantonese". A film is foreign when it carries a language tag other than English. The old
-// hand-applied 'foreign' tag still counts for films not yet given a language, so the figure holds
-// steady while the diary is retagged; an 'english' language tag overrules it.
+// can read "Cantonese". A film is foreign when it carries a language tag other than English; English
+// films are simply left untagged. (This replaced a single hand-applied 'foreign' tag in Dec 2026.)
 //
 // A language tag can name a parent ('isan' is a dialect of Thai): the tag stays precise in the diary,
 // and every count reads the parent, so Isan films add to Thai rather than splitting it. The parent is
@@ -388,9 +377,7 @@ function gC(tags,reg){var r=[];for(var i=0;i<tags.length;i++){if(getCat(tags[i],
 function langOf(t,reg){var e=reg[t];return(e&&e.parent&&e.parent.trim())?e.parent.trim():getDn(t,reg)}
 function isEnglishTag(t,reg){return t==='english'||String(langOf(t,reg)).toLowerCase()==='english'}
 function gLangs(tags,reg){var r=[];for(var i=0;i<tags.length;i++){if(getCat(tags[i],reg)==='language'&&!isEnglishTag(tags[i],reg)){var l=langOf(tags[i],reg);if(r.indexOf(l)===-1)r.push(l)}}return r}
-function isForeign(e,reg){if(gLangs(e.tags,reg).length)return true;
-  for(var i=0;i<e.tags.length;i++){if(getCat(e.tags[i],reg)==='language')return false}
-  return e.tags.indexOf('foreign')!==-1}
+function isForeign(e,reg){return gLangs(e.tags,reg).length>0}
 function gTP(tags,reg){for(var i=tags.length-1;i>=0;i--){if(getCat(tags[i],reg)==='price')return parseInt(tags[i])/100}return null}
 function isSubCovAt(filmDate,subs){var ym=filmDate.slice(0,7);var now=getNowYM();return subs.some(function(s){if(s.platforms.indexOf('_theater_sub')===-1)return false;return s.periods.some(function(p){if(!p.from)return false;var to=p.to||now;return ym>=p.from&&ym<=to})})}
 function fY(v,t){if(v==null||isNaN(v))return null;if(t==='abs'){var r=Math.round(v);if(!r)return null;return(r>0?'+':'')+r}if(t==='r'){if(Math.abs(v)<0.005)return null;return(v>0?'+':'')+v.toFixed(2)}if(t==='pp'){var r2=Math.round(v);if(!r2)return null;return(r2>0?'+':'')+r2+'pp'}return null}
@@ -481,13 +468,13 @@ function HeroMeter(p){
       <span style={{fontSize:9.5,letterSpacing:'0.14em',color:p.cLabel,textTransform:'uppercase',fontWeight:500}}>{p.label}</span>
       {/* The pill says "there is more here" before anyone hovers; it lights up while the card is open. */}
       {has&&<span aria-hidden="true" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',width:13,height:13,borderRadius:7,fontSize:8.5,fontWeight:600,fontStyle:'italic',fontFamily:'Georgia, serif',lineHeight:1,
-        color:open?textOn(p.cFill):p.cLabel,background:open?p.cFill:'transparent',border:'1px solid '+(open?p.cFill:p.cLabel),opacity:open?1:0.75}}>i</span>}
+        color:open?textOn(p.cTick||p.cFill):(p.cTick||p.cLabel),background:open?(p.cTick||p.cFill):'transparent',border:'1px solid '+(open?(p.cTick||p.cFill):(p.cTick||p.cLabel)),opacity:open?1:0.75}}>i</span>}
     </div>
     <div style={{fontSize:28,fontWeight:p.figWeight||600,color:p.cMetric,letterSpacing:'-0.02em',lineHeight:1,fontFamily:fontOf(p.figFont||FIGURE_FONT),fontVariantNumeric:'tabular-nums'}}>{p.total?Math.round(pct)+'%':'—'}</div>
     <div style={{position:'relative',height:12,marginTop:8}}>
       <div style={{position:'absolute',left:0,right:0,top:4,height:4,borderRadius:2,background:p.cTrack}}/>
       <div style={{position:'absolute',left:0,top:4,height:4,borderRadius:2,width:pct+'%',background:p.cFill}}/>
-      {hasBase&&<div style={{position:'absolute',top:0,height:12,width:2,borderRadius:1,left:'calc('+p.base+'% - 1px)',background:p.cMetric}}/>}
+      {hasBase&&<div style={{position:'absolute',top:0,height:12,width:2,borderRadius:1,left:'calc('+p.base+'% - 1px)',background:p.cTick||p.cMetric,boxShadow:p.cTick?'0 0 6px '+p.cTick:'none'}}/>}
     </div>
     <div style={{fontSize:10.5,color:p.cSub,marginTop:3,fontVariantNumeric:'tabular-nums'}}>{p.count.toLocaleString()} films</div>
     {open&&createPortal(<div style={{position:'fixed',left:open.x,top:open.y,width:open.w,zIndex:60,background:NEUTRAL.paper,border:'0.5px solid '+NEUTRAL.borderStrong,borderRadius:6,padding:'10px 12px',boxShadow:'0 8px 24px rgba(0,0,0,0.35)',fontFamily:fontOf('sans'),cursor:'default'}} onMouseEnter={keep} onMouseLeave={later}>
@@ -756,6 +743,10 @@ export default function Dashboard(){
   // Resolved colors with fallback: metricColor for big numbers, descriptorColor for "In theaters" labels, subColor for percentages
   var heroMetricC=T.metricColor||T.primary;
   var heroDescriptorC=T.descriptorColor||T.muted;
+  // Where a scene photo's lamp lands in the hero card (see THE SCENE): the photo covers the card
+  // anchored bottom-left, so it is drawn max(card width, card height x ratio) wide.
+  var sceneLamp=T.scene?{x:'calc(max(100cqw, '+(100*T.scene.ratio).toFixed(2)+'cqh) * '+(T.scene.lamp[0]/100)+')',
+    y:'calc(100cqh - max(100cqh, '+(100/T.scene.ratio).toFixed(2)+'cqw) * '+(1-T.scene.lamp[1]/100).toFixed(4)+')'}:null;
   var heroSubC=T.subColor||T.secondary||T.primary;
   // N = neutral editorial palette + T.primary as accent + chartTextColor (so shared components can use it for text on theme-colored bars)
   var touch=T.touch||{};
@@ -1097,22 +1088,12 @@ export default function Dashboard(){
   // like the figures themselves. A film seen with two friends counts once for each of them, so
   // the friends list can add up to more than the "With friends" figure.
   //
-  // Foreign is a main language other than English: a language tag, or the older 'foreign' tag (see
-  // isForeign). Its card ranks the language tags; a film still on the bare 'foreign' tag falls back
-  // to TMDB's original_language, and only if most films have neither does the card rank production
-  // countries instead and label itself that way.
+  // Foreign is a main language other than English, read from the language tags (see isForeign), and
+  // its card ranks those languages.
   var heroBreak=useMemo(function(){
     var rank=function(f,keysOf){var c={};f.forEach(function(e){keysOf(e).forEach(function(k){if(k)c[k]=(c[k]||0)+1})});
       return Object.keys(c).map(function(k){return{name:k,n:c[k]}}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name)})};
-    var dn=function(type){try{var d=new Intl.DisplayNames(['en'],{type:type});return function(c){try{return d.of(c)||c}catch{return c}}}catch{return function(c){return c}}};
-    // TMDB's codes are ISO 639-1 with two house exceptions: 'cn' is its own code for Cantonese, and
-    // 'zh' is used for Mandarin. Naming both keeps a Hong Kong film from reading as "Chinese" beside
-    // a mainland one. 'xx' is TMDB for "no spoken language".
-    var lang0=dn('language'),LANG_FIX={cn:'Cantonese',zh:'Mandarin',xx:'No language'};
-    var lang=function(c){return LANG_FIX[c]||lang0(c)},region=dn('region');
     var fo=ef.filter(function(e){return isForeign(e,fullReg)});
-    var withLang=fo.filter(function(e){var m=gMeta(e);return gLangs(e.tags,fullReg).length||(m&&m.original_language)});
-    var byLang=withLang.length>=fo.length*0.9;
     // Dialects under their language: for each parent, how many of its films carry which dialect tag.
     // The card shows the language as usual and lists these underneath, so "French 74" can say it
     // includes three in Québécois without Québécois splitting French in two.
@@ -1124,9 +1105,7 @@ export default function Dashboard(){
     return{
       friends:rank(ef,function(e){return gC(e.tags,fullReg)}),
       venues:rank(ef.filter(isT),function(e){var v=gV(e.tags,fullReg);return[v?getDn(v,fullReg):'Theater, venue untagged']}),
-      foreign:byLang?withDialects(rank(fo,function(e){var t=gLangs(e.tags,fullReg);if(t.length)return t;var m=gMeta(e);return[m&&m.original_language&&m.original_language!=='en'?lang(m.original_language):m&&m.original_language==='en'?'English (tagged foreign)':'Unknown']}))
-        :rank(fo,function(e){var m=gMeta(e);return m&&m.countries?m.countries.split(', ').map(region):['Unknown']}),
-      foreignBy:byLang?'language':'country',
+      foreign:withDialects(rank(fo,function(e){return gLangs(e.tags,fullReg)})),
       // Of the films watched in the period, the ones seen most often overall: the old favourites
       // that come back every year. Rango, seen once a year, is the case it is for -- counted inside a
       // single year it would be 1 like everything else. The number is the all-time count of diary
@@ -1847,7 +1826,7 @@ export default function Dashboard(){
     {tab==='overview'&&<div className="space-y-10">
 
       {/* HERO */}
-      <div className={T.frame?'relative '+(T.framePad||'px-[44px] pt-[88px] pb-[60px] md:px-[84px] md:pt-[52px] md:pb-[46px]'):'relative'} style={{background:T.heroBg||(T.gradient?'linear-gradient(135deg, '+T.gradient[0]+' 0%, '+T.gradient[1]+' 50%, '+T.gradient[2]+' 100%)':'transparent'),borderRadius:T.heroRadius!=null?T.heroRadius:4,padding:T.frame?undefined:T.stripe?'20px 22px 20px 66px':T.rain?'20px 22px 20px 92px':'20px 22px',border:T.frame?'none':T.heroBorder||(T.gradient?'0.5px solid '+T.border:'none'),overflow:'hidden'}}>
+      <div className={T.frame?'relative '+(T.framePad||'px-[44px] pt-[88px] pb-[60px] md:px-[84px] md:pt-[52px] md:pb-[46px]'):T.scene?'relative px-[22px] pb-[20px] pt-0 md:pt-[20px] md:pl-[14%]':'relative'} style={{background:T.heroBg||(T.gradient?'linear-gradient(135deg, '+T.gradient[0]+' 0%, '+T.gradient[1]+' 50%, '+T.gradient[2]+' 100%)':'transparent'),borderRadius:T.heroRadius!=null?T.heroRadius:4,padding:T.frame||T.scene?undefined:T.stripe?'20px 22px 20px 66px':T.rain?'20px 22px 20px 92px':'20px 22px',border:T.frame?'none':T.heroBorder||(T.gradient?'0.5px solid '+T.border:'none'),overflow:'hidden'}}>
         {/* A softened picture behind the whole card: blurred so it reads as light and colour
             rather than detail, with a wash on top that keeps the text in front of it. The blur is
             scaled out past the edges so it does not fade to the card's colour at the border. */}
@@ -1867,6 +1846,31 @@ export default function Dashboard(){
             stretch of the card no figure sits in at any width, so it never lies under text. */}
         {T.rain&&<div style={{position:'absolute',left:0,top:0,bottom:0,width:66,overflow:'hidden',pointerEvents:'none',zIndex:0,
           WebkitMaskImage:'linear-gradient(to right, #000 60%, transparent)',maskImage:'linear-gradient(to right, #000 60%, transparent)'}}><MatrixRain color={T.rain}/></div>}
+        {/* THE SCENE: one wide photograph framed for this card -- lighthouse pressed to the left
+            edge, a siren to the right, shore along the bottom, open sky in the middle where the
+            figures sit. The card keeps its usual size: the photo is made at the card's own
+            proportions, and the figures are inset to clear the lighthouse and the siren. On
+            phones it runs as a banner across the top. THE LIGHT turns from the lamp: every few
+            seconds the beam swings round toward us -- a wedge of light widens across the sky and
+            the lamp flares -- then turns away. Both run under the figures (zIndex 0) and stay
+            still for anyone who asks their system for reduced motion. */}
+        {/* The photo is anchored bottom-left and covers the card, so its drawn width is the larger
+            of the card's width and its height times the photo's ratio; the lamp's place in the
+            photo maps through that (container units), wherever the card's height lands. */}
+        {T.scene&&<div aria-hidden="true" className="hidden md:block" style={{position:'absolute',inset:0,pointerEvents:'none',zIndex:0,overflow:'hidden',
+          background:'linear-gradient(to bottom, rgba(12,12,14,0.30), rgba(12,12,14,0.10) 45%, rgba(12,12,14,0.25) 80%, rgba(12,12,14,0.40)), url('+T.scene.src+') left bottom / cover no-repeat',containerType:'size'}}>
+          <div className="lh-beam" style={{position:'absolute',left:sceneLamp.x,top:sceneLamp.y,width:'90%',height:260,margin:'-130px 0 0 -6px',transformOrigin:'0% 50%',filter:'blur(7px)',
+            animation:'lhbeam 9s ease-in-out infinite'}}>
+            <div style={{position:'absolute',inset:0,clipPath:'polygon(0 45%, 100% 0, 100% 100%, 0 55%)',
+              background:'linear-gradient(to right, rgba(255,246,222,0.5), rgba(255,246,222,0.16) 45%, transparent 85%)'}}/>
+          </div>
+          <div className="lh-beam" style={{position:'absolute',left:sceneLamp.x,top:sceneLamp.y,width:140,height:140,margin:'-70px 0 0 -70px',borderRadius:'50%',
+            background:'radial-gradient(circle, rgba(255,250,235,0.85) 0%, rgba(255,240,205,0.35) 30%, transparent 70%)',
+            animation:'lhflare 9s ease-in-out infinite'}}/>
+        </div>}
+        {T.scene&&<div aria-hidden="true" className="md:hidden -mx-[22px] mb-3" style={{aspectRatio:String(T.scene.ratio),pointerEvents:'none',
+          background:'url('+T.scene.src+') center / cover no-repeat',
+          WebkitMaskImage:'linear-gradient(to bottom, #000 80%, transparent)',maskImage:'linear-gradient(to bottom, #000 80%, transparent)'}}/>}
         {T.stripe&&<div style={{position:'absolute',left:18,top:0,bottom:0,width:24,background:T.stripe,pointerEvents:'none',zIndex:0}}/>}
         {T.spatter&&<div style={{position:'absolute',top:-24,left:-18,width:'min(180px, 30%)',aspectRatio:'1',transform:'scaleX(-1)',backgroundImage:'url('+T.spatter+')',backgroundSize:'contain',backgroundRepeat:'no-repeat',pointerEvents:'none',zIndex:0}}/>}
         {!T.frame&&!T.spatter&&!T.eye&&!T.horizon&&!T.heroBg&&!T.rain&&!(T.copy&&T.copy.strip)&&T.dots&&T.dots.length>=3&&<div style={{position:'absolute',top:14,right:18,display:'flex',gap:6,alignItems:'center',zIndex:2}}>
@@ -1908,15 +1912,15 @@ export default function Dashboard(){
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-5">
             {[{label:'With friends',count:stats.fr,base:100-statsAll.alone,title:'Who with',rows:heroBreak.friends},
               {label:'Theater',count:stats.th,base:statsAll.th,title:'Which theaters',rows:heroBreak.venues},
-              {label:'Foreign',count:stats.fo,base:statsAll.fo,title:heroBreak.foreignBy==='language'?'Which languages':'Which countries',rows:heroBreak.foreign},
+              {label:'Foreign',count:stats.fo,base:statsAll.fo,title:'Which languages',rows:heroBreak.foreign},
               {label:'Rewatches',count:stats.rw,base:iRW?statsAll.rw:null,title:wholeDiary?'Most seen':'Most seen, all time',rows:heroBreak.rewatched}
             ].map(function(m){return <HeroMeter key={m.label} label={m.label} count={m.count} total={stats.total} title={m.title} breakdown={m.rows}
               base={wholeDiary?null:m.base}
-              figFont={T.figureFont} figWeight={T.figureWeight} cLabel={heroDescriptorC} cMetric={heroMetricC} cSub={heroSubC} cFill={T.fillColor||T.primary} rule={T.meterRule}
+              figFont={T.figureFont} figWeight={T.figureWeight} cLabel={heroDescriptorC} cMetric={heroMetricC} cSub={heroSubC} cFill={T.fillColor||T.primary} cTick={T.tickColor} rule={T.meterRule}
               cTrack={'color-mix(in srgb, '+heroDescriptorC+' 28%, transparent)'}/>})}
           </div>
           {!wholeDiary&&<div className="flex items-center gap-1.5 mt-3" style={{fontSize:10,color:heroDescriptorC}}>
-            <span style={{display:'inline-block',width:2,height:10,borderRadius:1,background:heroMetricC}}/>
+            <span style={{display:'inline-block',width:2,height:10,borderRadius:1,background:T.tickColor||heroMetricC}}/>
             <span>your all-time average</span>
           </div>}
           </div>
@@ -1926,7 +1930,7 @@ export default function Dashboard(){
             count above it, with the month named in the axis row; clicking opens its films below the
             card. That is the job the viewing calendar used to do, which is why it is gone. The
             longest binge rides along as a footnote -- a fun fact, not a KPI. */}
-        {heroMonths.bars.length>1&&<div className={T.horizon?'mt-3':'mt-5 pt-4'} style={{position:'relative',zIndex:1,borderTop:T.horizon?'none':'0.5px solid color-mix(in srgb, '+heroDescriptorC+' 25%, transparent)'}}>
+        {heroMonths.bars.length>1&&<div className={T.horizon?'mt-3':T.scene?'mt-5 pt-4 md:mr-[16%]':'mt-5 pt-4'} style={{position:'relative',zIndex:1,borderTop:T.horizon?'none':'0.5px solid color-mix(in srgb, '+heroDescriptorC+' 25%, transparent)'}}>
           {/* THE HORIZON as the divider: the black hole is a fixed-size picture in the middle, and
               its disc carries on to both edges as a drawn line of light that fades out, so the
               picture never stretches whatever the width. */}
