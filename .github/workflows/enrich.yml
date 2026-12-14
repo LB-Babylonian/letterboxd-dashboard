@@ -4,8 +4,9 @@ name: TMDB enrichment
 # the script skips everything already enriched, so a typical run prints
 # "Nothing to do." and exits in a couple of seconds.
 #
-# New films only appear when a fresh Letterboxd export is imported, so weekly is
-# plenty. Use "Run workflow" on the Actions tab for an immediate run after importing.
+# New films only appear when a fresh Letterboxd export is imported, and an import
+# starts this workflow itself (api/enrich.js). The daily run catches anything that
+# trigger missed. "Run workflow" on the Actions tab still works for a manual run.
 #
 # Requires three repository secrets (Settings > Secrets and variables > Actions):
 #   TMDB_TOKEN            TMDB API Read Access Token
@@ -14,7 +15,7 @@ name: TMDB enrichment
 
 on:
   schedule:
-    - cron: '0 4 * * 1'   # Mondays, 04:00 UTC
+    - cron: '0 4 * * *'   # daily, 04:00 UTC
   workflow_dispatch:
     inputs:
       force_one:

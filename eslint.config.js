@@ -35,7 +35,7 @@ export default defineConfig([
   {
     // The scripts in scripts/ run under Node, not in a browser: they legitimately
     // use process, console and friends. Without this they'd trip no-undef.
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'api/**/*.js'],
     languageOptions: { globals: globals.node },
   },
 ])
