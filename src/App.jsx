@@ -444,6 +444,19 @@ function SectionHead(p){var tc=useContext(TouchCtx);return <div className="flex 
 // Only one meter card at a time: the open one leaves its closer here, and the next to open calls it
 // first. Without this, the beat a card waits before closing let two cards overlap.
 var closeOpenMeter=null;
+// A label too long for its slot: instead of cutting it off with an ellipsis, the overflowing end
+// fades out, and hovering (or tapping) glides the text along to show the rest, then it slides
+// back. It takes exactly the space the truncated label took. The full text is also the tooltip.
+function Glide(p){
+  var box=useRef(null),[over,sOver]=useState(0),[d,sD]=useState(0);
+  useEffect(function(){var b=box.current;if(!b)return;var m=function(){sOver(Math.max(0,b.scrollWidth-b.clientWidth))};m();
+    if(typeof ResizeObserver==='undefined')return;var ro=new ResizeObserver(m);ro.observe(b);return function(){ro.disconnect()}},[p.children]);
+  var fade=over>1&&!d?'linear-gradient(to right, #000 calc(100% - 18px), transparent)':null;
+  return <span ref={box} className={p.className} title={p.title} onMouseEnter={function(){if(over>1)sD(over)}} onMouseLeave={function(){sD(0)}}
+    style={Object.assign({display:'block',overflow:'hidden',whiteSpace:'nowrap',WebkitMaskImage:fade,maskImage:fade},p.style)}>
+    <span style={{display:'inline-block',transform:'translateX('+(-d)+'px)',transition:d?'transform '+(0.5+d/70).toFixed(2)+'s linear 0.2s':'transform 0.25s ease-out'}}>{p.children}</span>
+  </span>}
+
 function HeroMeter(p){
   var[open,sOpen]=useState(null);
   // The row under the pointer: a row with dialects opens its "incl. ..." line only then, so the card
@@ -491,7 +504,7 @@ function HeroMeter(p){
       </div>}
       <div className="space-y-1" style={{marginTop:8}}>
         {top.map(function(r){var o=r.sub&&hot===r.name;return <div key={r.name} onMouseEnter={function(){sHot(r.name)}} onMouseLeave={function(){sHot(null)}} onClick={function(){if(r.sub)sHot(o?null:r.name)}} style={{cursor:r.sub?'pointer':'default'}}><div className="flex items-center gap-2" style={{fontSize:11}}>
-          <div className="truncate" style={{width:112,color:NEUTRAL.inkSoft}}>{r.name}{r.sub&&<span aria-hidden="true" style={{color:NEUTRAL.mutedSoft,marginLeft:4,fontSize:9}}>{o?'\u25be':'\u25b8'}</span>}</div>
+          <Glide title={r.name} style={{width:112,flex:'none',color:NEUTRAL.inkSoft}}>{r.name}{r.sub&&<span aria-hidden="true" style={{color:NEUTRAL.mutedSoft,marginLeft:4,fontSize:9}}>{o?'\u25be':'\u25b8'}</span>}</Glide>
           <div className="flex-1 flex" style={{height:4,borderRadius:2,background:NEUTRAL.surfaceAlt,overflow:'hidden'}}>{p.splitLabel&&r.k!=null
             ?[<div key="in" style={{height:4,width:(r.k/max*100)+'%',background:p.cFill}}/>,<div key="out" style={{height:4,width:((r.n-r.k)/max*100)+'%',background:p.cFill,opacity:0.35}}/>]
             :<div style={{height:4,borderRadius:2,width:(r.n/max*100)+'%',background:p.cFill}}/>}</div>
@@ -542,7 +555,7 @@ function FilmList(p){
         <button onClick={p.onClose} className="text-xs px-2 py-0.5" style={{color:NEUTRAL.muted,background:NEUTRAL.surfaceAlt,border:'none',borderRadius:4,cursor:'pointer'}} title="Close — or press Escape">{'\u2715'}</button>
       </div>
       <div className="px-4 py-1" style={{overflowY:'auto'}}>
-        {p.films.map(function(f,i2){return <div key={i2} className="text-xs py-1.5 flex justify-between" style={{borderBottom:'0.5px solid '+NEUTRAL.border}}><span className="truncate mr-2" style={{color:NEUTRAL.inkSoft}}>{f.name} <span style={{color:NEUTRAL.muted}}>({f.year})</span>{f.rating!==null&&<span className="ml-1" style={{color:NEUTRAL.ink}}>{f.rating}{'\u2605'}</span>}</span><span className="whitespace-nowrap" style={{color:NEUTRAL.muted}}>{f.date}</span></div>})}
+        {p.films.map(function(f,i2){return <div key={i2} className="text-xs py-1.5 flex justify-between" style={{borderBottom:'0.5px solid '+NEUTRAL.border}}><Glide className="mr-2" title={f.name+' ('+f.year+')'} style={{color:NEUTRAL.inkSoft}}>{f.name} <span style={{color:NEUTRAL.muted}}>({f.year})</span>{f.rating!==null&&<span className="ml-1" style={{color:NEUTRAL.ink}}>{f.rating}{'\u2605'}</span>}</Glide><span className="whitespace-nowrap" style={{color:NEUTRAL.muted}}>{f.date}</span></div>})}
       </div>
     </div>
   </div>;
@@ -625,14 +638,14 @@ function CostBreakdown(p){
         {d.groups.length===0&&<div className="text-xs py-3" style={{color:NEUTRAL.muted}}>Nothing was spent this month.</div>}
         {d.groups.map(function(g,gi){return <div key={gi} className="mb-3">
           <div className="flex justify-between items-baseline pb-1" style={{borderBottom:'0.5px solid '+NEUTRAL.borderStrong}}>
-            <div className="text-xs truncate mr-2" style={{color:NEUTRAL.ink,fontWeight:500}}>{g.label}
+            <Glide className="text-xs mr-2" title={g.label} style={{color:NEUTRAL.ink,fontWeight:500}}>{g.label}
               <span className="ml-1.5" style={{color:NEUTRAL.mutedSoft,fontWeight:400,fontSize:9.5,letterSpacing:'0.1em',textTransform:'uppercase'}}>{g.kind}</span>
-            </div>
+            </Glide>
             <div className="text-xs whitespace-nowrap font-mono" style={{color:NEUTRAL.ink}}>{'\u20ac'}{g.amount.toFixed(2)}</div>
           </div>
           <div className="text-xs pt-0.5 pb-1" style={{color:NEUTRAL.mutedSoft}}>{g.note}</div>
           {g.films.map(function(f,fi){return <div key={fi} className="text-xs py-1 flex justify-between" style={{borderBottom:'0.5px solid '+NEUTRAL.border}}>
-            <span className="truncate mr-2" style={{color:NEUTRAL.inkSoft}}>{f.name} <span style={{color:NEUTRAL.muted}}>({f.year})</span>{f.rating!==null&&f.rating!==undefined&&<span className="ml-1" style={{color:NEUTRAL.ink}}>{f.rating}{'\u2605'}</span>}</span>
+            <Glide className="mr-2" title={f.name+' ('+f.year+')'} style={{color:NEUTRAL.inkSoft}}>{f.name} <span style={{color:NEUTRAL.muted}}>({f.year})</span>{f.rating!==null&&f.rating!==undefined&&<span className="ml-1" style={{color:NEUTRAL.ink}}>{f.rating}{'\u2605'}</span>}</Glide>
             <span className="whitespace-nowrap" style={{color:NEUTRAL.muted}}>{f.date}</span>
           </div>})}
         </div>})}
@@ -1120,10 +1133,11 @@ export default function Dashboard(){
       // single year it would be 1 like everything else. The number is the all-time count of diary
       // entries, which is why the card's title says "all time"; a film seen only once is left out.
       // Each row also carries k, its count inside the period, which the card draws as the solid
-      // part of the bar -- so Rango reads as 5 in all, 1 of them this year.
+      // part of the bar -- so Rango reads as 5 in all, 1 of them this year. Ties on the all-time
+      // count put the films seen more inside the period first (Palm Springs 2/4 before 1/4).
       rewatched:(function(){var seen={},pick={},inP={};all.forEach(function(e){var k=e.name+'|||'+e.year;seen[k]=(seen[k]||0)+1});
         ef.forEach(function(e){var k=e.name+'|||'+e.year;if(seen[k]>1){pick[k]=e.name;inP[k]=(inP[k]||0)+1}});
-        return Object.keys(pick).map(function(k){return{name:pick[k],n:seen[k],k:inP[k]}}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name)})})()
+        return Object.keys(pick).map(function(k){return{name:pick[k],n:seen[k],k:inP[k]}}).sort(function(a,b){return b.n-a.n||b.k-a.k||a.name.localeCompare(b.name)})})()
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[ef,all,fullReg,isT,filmMeta]);
@@ -2105,7 +2119,7 @@ export default function Dashboard(){
               var pos=g.gap>=0,c=pos?VIZ_SERIES[2]:VIZ_MARK,w=Math.abs(g.gap)/gmax*50;
               return <div key={g.name} className="flex items-center gap-2 cursor-pointer" title={g.n+' shared films'}
                 onClick={function(){openDrill(g.name+' \u00b7 '+(g.gap>=0?'+':'')+g.gap.toFixed(2)+' Yesmine',g.films)}}>
-                <div className="w-24 md:w-32 text-xs text-right truncate" style={{color:N.inkSoft}}>{g.name}</div>
+                <Glide className="w-24 md:w-32 text-xs text-right" title={g.name} style={{color:N.inkSoft,flex:'none'}}>{g.name}</Glide>
                 <div className="w-8 text-xs text-right" style={{color:N.mutedSoft}}>{g.n}</div>
                 <div className="flex-1 relative" style={{height:22,background:N.surfaceAlt,borderRadius:4}}>
                   <div style={{position:'absolute',left:'50%',top:0,bottom:0,width:1,background:N.borderStrong}}/>
@@ -2247,7 +2261,7 @@ export default function Dashboard(){
             return <div key={r.tag} onClick={function(){sSTg(on?null:r.name);sSDe(null)}} className="flex items-center gap-2 cursor-pointer py-0.5 px-1"
               title={thin?r.Films+' films only — treat this one lightly':r.Films+' films'}
               style={{borderRadius:4,background:on?N.surfaceAlt:'transparent',boxShadow:on?'inset 0 0 0 1px '+T.primary:'none'}}>
-              <div className="w-24 md:w-32 text-xs text-right truncate" style={{color:N.inkSoft}}>{r.name}</div>
+              <Glide className="w-24 md:w-32 text-xs text-right" title={r.name} style={{color:N.inkSoft,flex:'none'}}>{r.name}</Glide>
               <div className="w-8 text-xs text-right" style={{color:N.mutedSoft}}>{r.Films}</div>
               <div className="flex-1 relative" style={{height:20,background:N.surfaceAlt,borderRadius:4}}>
                 <div style={{position:'absolute',left:'50%',top:0,bottom:0,width:1,background:N.borderStrong}}/>
@@ -2290,7 +2304,7 @@ export default function Dashboard(){
               var up=r.delta>0,c=up?VIZ_GOOD:VIZ_MARK,pc=function(v){return((v-0.5)/4.5)*100};
               var a=Math.min(pc(r.from),pc(r.to)),b=Math.max(pc(r.from),pc(r.to));
               return <div key={i} className="flex items-center gap-2">
-                <div className="w-24 md:w-44 text-xs truncate text-right" title={r.name+' ('+r.year+') — '+r.how} style={{color:N.inkSoft}}>{r.name}</div>
+                <Glide className="w-24 md:w-44 text-xs text-right" title={r.name+' ('+r.year+') — '+r.how} style={{color:N.inkSoft,flex:'none'}}>{r.name}</Glide>
                 <div className="flex-1 relative" style={{height:22,background:N.surfaceAlt,borderRadius:4}}>
                   <div style={{position:'absolute',top:10,left:a+'%',width:(b-a)+'%',height:2,background:c}}/>
                   <div title={'was '+r.from+'★'} style={{position:'absolute',top:6,left:'calc('+pc(r.from)+'% - 5px)',width:10,height:10,borderRadius:'50%',background:N.surfaceAlt,border:'1.5px solid '+N.borderStrong}}/>
