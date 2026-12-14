@@ -482,11 +482,20 @@ function HeroMeter(p){
       <div style={{fontSize:10.5,color:NEUTRAL.muted,marginTop:2,fontVariantNumeric:'tabular-nums'}}>
         {Math.round(pct)}% of watches{hasBase?<span> {'·'} all-time average {Math.round(p.base)}%</span>:null}
       </div>
+      {/* Rows that carry k (rewatches) split their bar: the solid part is the watches inside the
+          selected period, the faded rest the other years. With the whole diary selected the two
+          are the same, so there is no split and no key. */}
+      {p.splitLabel&&<div className="flex items-center gap-3" style={{fontSize:10,color:NEUTRAL.muted,marginTop:6}}>
+        <span className="flex items-center gap-1"><span style={{display:'inline-block',width:10,height:4,borderRadius:2,background:p.cFill}}/>{p.splitLabel}</span>
+        <span className="flex items-center gap-1"><span style={{display:'inline-block',width:10,height:4,borderRadius:2,background:p.cFill,opacity:0.35}}/>other years</span>
+      </div>}
       <div className="space-y-1" style={{marginTop:8}}>
         {top.map(function(r){var o=r.sub&&hot===r.name;return <div key={r.name} onMouseEnter={function(){sHot(r.name)}} onMouseLeave={function(){sHot(null)}} onClick={function(){if(r.sub)sHot(o?null:r.name)}} style={{cursor:r.sub?'pointer':'default'}}><div className="flex items-center gap-2" style={{fontSize:11}}>
           <div className="truncate" style={{width:112,color:NEUTRAL.inkSoft}}>{r.name}{r.sub&&<span aria-hidden="true" style={{color:NEUTRAL.mutedSoft,marginLeft:4,fontSize:9}}>{o?'\u25be':'\u25b8'}</span>}</div>
-          <div className="flex-1" style={{height:4,borderRadius:2,background:NEUTRAL.surfaceAlt}}><div style={{height:4,borderRadius:2,width:(r.n/max*100)+'%',background:p.cFill}}/></div>
-          <div style={{width:24,textAlign:'right',color:NEUTRAL.ink,fontVariantNumeric:'tabular-nums'}}>{r.n}</div>
+          <div className="flex-1 flex" style={{height:4,borderRadius:2,background:NEUTRAL.surfaceAlt,overflow:'hidden'}}>{p.splitLabel&&r.k!=null
+            ?[<div key="in" style={{height:4,width:(r.k/max*100)+'%',background:p.cFill}}/>,<div key="out" style={{height:4,width:((r.n-r.k)/max*100)+'%',background:p.cFill,opacity:0.35}}/>]
+            :<div style={{height:4,borderRadius:2,width:(r.n/max*100)+'%',background:p.cFill}}/>}</div>
+          <div style={{width:p.splitLabel&&r.k!=null?40:24,textAlign:'right',color:NEUTRAL.ink,fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'}}>{p.splitLabel&&r.k!=null?<span><span style={{color:NEUTRAL.muted}}>{r.k} / </span>{r.n}</span>:r.n}</div>
         </div>
         {o&&<div className="space-y-0.5" style={{fontSize:10.5,color:NEUTRAL.muted,padding:'3px 0 3px 10px',fontVariantNumeric:'tabular-nums'}}>{(function(){var k=r.n-r.sub.reduce(function(t,x){return t+x.n},0);return k>0?[{name:r.name,n:k}].concat(r.sub):r.sub})().map(function(x){return <div key={x.name} className="flex"><span className="flex-1">{x.name}</span><span>{x.n}</span></div>})}</div>}
         </div>})}
@@ -1110,9 +1119,11 @@ export default function Dashboard(){
       // that come back every year. Rango, seen once a year, is the case it is for -- counted inside a
       // single year it would be 1 like everything else. The number is the all-time count of diary
       // entries, which is why the card's title says "all time"; a film seen only once is left out.
-      rewatched:(function(){var seen={},pick={};all.forEach(function(e){var k=e.name+'|||'+e.year;seen[k]=(seen[k]||0)+1});
-        ef.forEach(function(e){var k=e.name+'|||'+e.year;if(seen[k]>1)pick[k]=e.name});
-        return Object.keys(pick).map(function(k){return{name:pick[k],n:seen[k]}}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name)})})()
+      // Each row also carries k, its count inside the period, which the card draws as the solid
+      // part of the bar -- so Rango reads as 5 in all, 1 of them this year.
+      rewatched:(function(){var seen={},pick={},inP={};all.forEach(function(e){var k=e.name+'|||'+e.year;seen[k]=(seen[k]||0)+1});
+        ef.forEach(function(e){var k=e.name+'|||'+e.year;if(seen[k]>1){pick[k]=e.name;inP[k]=(inP[k]||0)+1}});
+        return Object.keys(pick).map(function(k){return{name:pick[k],n:seen[k],k:inP[k]}}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name)})})()
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[ef,all,fullReg,isT,filmMeta]);
@@ -1913,8 +1924,8 @@ export default function Dashboard(){
             {[{label:'With friends',count:stats.fr,base:100-statsAll.alone,title:'Who with',rows:heroBreak.friends},
               {label:'Theater',count:stats.th,base:statsAll.th,title:'Which theaters',rows:heroBreak.venues},
               {label:'Foreign',count:stats.fo,base:statsAll.fo,title:'Which languages',rows:heroBreak.foreign},
-              {label:'Rewatches',count:stats.rw,base:iRW?statsAll.rw:null,title:wholeDiary?'Most seen':'Most seen, all time',rows:heroBreak.rewatched}
-            ].map(function(m){return <HeroMeter key={m.label} label={m.label} count={m.count} total={stats.total} title={m.title} breakdown={m.rows}
+              {label:'Rewatches',count:stats.rw,base:iRW?statsAll.rw:null,title:wholeDiary?'Most seen':'Most seen, all time',rows:heroBreak.rewatched,split:wholeDiary?null:yr!=='All'?'in '+yr:'in these dates'}
+            ].map(function(m){return <HeroMeter key={m.label} label={m.label} count={m.count} total={stats.total} title={m.title} breakdown={m.rows} splitLabel={m.split}
               base={wholeDiary?null:m.base}
               figFont={T.figureFont} figWeight={T.figureWeight} cLabel={heroDescriptorC} cMetric={heroMetricC} cSub={heroSubC} cFill={T.fillColor||T.primary} cTick={T.tickColor} rule={T.meterRule}
               cTrack={'color-mix(in srgb, '+heroDescriptorC+' 28%, transparent)'}/>})}
