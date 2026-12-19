@@ -12,6 +12,7 @@
 //   npm run enrich -- --force   # re-fetch films already in film_metadata
 //   npm run enrich -- --only "Beyond (2003)" --only "Another (2012)"   # repair named films only
 //   npm run enrich -- --audit   # re-check every stored match against TMDB; writes nothing
+//   npm run enrich -- --genders # fill dir_fem for stored films that have none yet
 //
 // Recent films take their TMDB id from Letterboxd's own RSS feed rather than a title search.
 // LETTERBOXD_USER overrides the account it reads; no key or auth is involved.
@@ -42,6 +43,7 @@ const FORCE = args.includes('--force');
 // since the ambiguous titles are exactly the ones that need repairing.
 const ONLY = args.reduce((acc, a, i) => (a === '--only' && args[i + 1] ? acc.concat(args[i + 1]) : acc), []);
 const AUDIT = args.includes('--audit');
+const GENDERS = args.includes('--genders');
 const limitArg = args.indexOf('--limit');
 const LIMIT = limitArg !== -1 ? parseInt(args[limitArg + 1], 10) : Infinity;
 
@@ -243,7 +245,7 @@ async function fetchOne({ name, year }) {
       return {
         title: name, year, tmdb_id: null, poster: null, directors: null,
         genres: null, runtime: null, countries: null, cast_members: null,
-        original_language: null,
+        original_language: null, dir_fem: null,
       };
     }
     id = hit.id;
@@ -287,7 +289,47 @@ async function fetchOne({ name, year }) {
     // ISO 639-1 ("fr", "ko"). The dashboard's Foreign card ranks films by it; the column is added
     // by supabase/add_original_language.sql, which must run before this script writes the field.
     original_language: det.original_language || null,
+    // The dashboard's "Female Dir." (supabase/add_director_gender.sql adds the column).
+    dir_fem: dirFem(crew),
   };
+}
+
+// TMDB gender codes: 0 not set, 1 female, 2 male, 3 non-binary. One woman or non-binary person
+// among the directors is enough; all men is false; otherwise TMDB does not know, and the
+// dashboard asks the admin.
+function dirFem(crew) {
+  const dirs = crew.filter((c) => c.job === 'Director');
+  if (dirs.some((c) => c.gender === 1 || c.gender === 3)) return true;
+  if (dirs.length && dirs.every((c) => c.gender === 2)) return false;
+  return null;
+}
+
+// Films stored before dir_fem existed, and films TMDB had no gender for last time (it gains
+// them). Writes dir_fem only, never the match, poster or anything else on the row.
+async function fillGenders() {
+  let rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('film_metadata').select('title,year,tmdb_id')
+      .is('dir_fem', null).not('tmdb_id', 'is', null).range(from, from + 999);
+    if (error) throw new Error(`Could not read film_metadata: ${error.message}`);
+    rows = rows.concat(data || []);
+    if (!data || data.length < 1000) break;
+  }
+  if (!rows.length) return;
+  console.log(`\nDirector gender: checking ${rows.length} film(s) with none recorded`);
+  if (DRY) return rows.forEach((r) => console.log(`  ${r.title} (${r.year})`));
+  let found = 0;
+  for (const r of rows) {
+    const c = await tmdb(`https://api.themoviedb.org/3/movie/${r.tmdb_id}/credits`);
+    const v = dirFem((c && c.crew) || []);
+    if (v !== null) {
+      const { error } = await sb.from('film_metadata').update({ dir_fem: v }).eq('title', r.title).eq('year', r.year);
+      if (error) throw new Error(`Supabase update failed: ${error.message}`);
+      found++;
+    }
+    await sleep(60);
+  }
+  console.log(`  recorded ${found}; TMDB has no answer for ${rows.length - found} (the dashboard asks about those)`);
 }
 
 async function flush(rows) {
@@ -447,6 +489,7 @@ async function audit() {
 
 async function main() {
   if (AUDIT) return audit();
+  if (GENDERS) return fillGenders();
 
   await loadRssIds();
 
@@ -543,7 +586,7 @@ async function main() {
     console.log(`--limit ${LIMIT}: fetching the first ${LIMIT}, leaving ${todo.length - LIMIT} for a later run`);
     todo = todo.slice(0, LIMIT);
   }
-  if (!todo.length) return console.log('Nothing to do.');
+  if (!todo.length) { console.log('Nothing to do.'); return fillGenders(); }
 
   if (DRY) {
     todo.forEach((f, i) => console.log(`  ${i + 1}. ${f.name} (${f.year})`));
@@ -573,6 +616,7 @@ async function main() {
   await flush(batch);
 
   console.log(`\nmatched ${ok}, no match ${noMatch}, failed ${failed.length}`);
+  await fillGenders();
 
   // Warned about individually above, repeated here because a per-film warning scrolls away in a
   // long run and this is the list worth acting on. Deliberately NOT an error: plenty of correct
