@@ -41,7 +41,8 @@ export default async function handler(req, res) {
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'letterboxd-dashboard',
     },
-    body: JSON.stringify({ ref: 'main' }),
+    // quick: skip the audit of every stored match, which takes minutes; the daily run keeps it.
+    body: JSON.stringify({ ref: 'main', inputs: { quick: 'true' } }),
   });
   if (gh.status !== 204) {
     return res.status(502).json({ error: `GitHub refused the run (${gh.status})` });

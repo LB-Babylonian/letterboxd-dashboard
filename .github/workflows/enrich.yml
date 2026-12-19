@@ -22,6 +22,10 @@ on:
         description: 'Re-fetch one film, to prove TMDB_TOKEN works'
         type: boolean
         default: false
+      quick:
+        description: 'Skip the audit (used by the import trigger, which only needs new films fetched)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -74,8 +78,10 @@ jobs:
       # Red only on a contradiction, where Letterboxd's id disagrees with the stored one and
       # there is nothing to judge. Inexact titles are warnings — plenty are legitimate
       # (Three Colours/Colors), and a check that cries wolf gets muted.
+      # Skipped on quick runs: an import only needs its new films fetched, and the audit of
+      # every stored match takes minutes. The daily scheduled run still audits.
       - name: Audit stored TMDB matches
-        if: always()
+        if: always() && inputs.quick != true
         env:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

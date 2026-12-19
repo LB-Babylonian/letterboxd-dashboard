@@ -829,11 +829,11 @@ export default function Dashboard(){
   var saveTop50=useCallback(function(year,d){sb.from('top50_data').upsert({list_year:year,data:d,updated_at:new Date().toISOString()},{onConflict:'list_year'}).then(function(){})},[]);
   // After a diary import, films new to it have no poster until enrichment runs. /api/enrich starts
   // that GitHub workflow at once (the daily scheduled run is the fallback if this fails), and the
-  // metadata is re-read twice over the next few minutes so the new posters appear without a reload.
+  // metadata is re-read at 30 s, 1 and 2 minutes so the new posters appear without a reload.
   var reloadMeta=useCallback(function(){fetchAllMeta().then(function(r){if(r.data){var fm={};r.data.forEach(function(m){fm[m.title+'|||'+m.year]=m});sFilmMeta(fm)}}).catch(function(){})},[]);
   var startEnrich=useCallback(function(){sb.auth.getSession().then(function(r){var t=r&&r.data&&r.data.session&&r.data.session.access_token;if(!t)return;
     return fetch('/api/enrich',{method:'POST',headers:{Authorization:'Bearer '+t}}).then(function(res){if(!res.ok)return res.json().catch(function(){return{}}).then(function(j){console.warn('Poster fetch not started: '+(j.error||res.status))});
-      setTimeout(reloadMeta,150000);setTimeout(reloadMeta,300000)})}).catch(function(e){console.warn('Poster fetch not started',e)})},[reloadMeta]);
+      setTimeout(reloadMeta,30000);setTimeout(reloadMeta,60000);setTimeout(reloadMeta,120000)})}).catch(function(e){console.warn('Poster fetch not started',e)})},[reloadMeta]);
   var doImport=useCallback(function(){if(!csv.trim())return;var r=csvToPipe(csv);sIR(r);if(r.pipe&&r.count>0){sPd(r.pipe);savePipe(r.pipe).then(function(ok){if(ok)startEnrich()});if(!r.e.length){sSI(false);sYr('All')}}},[csv,savePipe,startEnrich]);
   // There is deliberately no Clear. It wiped the diary, the whole tag registry and every
   // subscription in one click, behind a single "Clear all data?" -- and nothing in this app has an
