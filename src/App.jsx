@@ -926,7 +926,7 @@ export default function Dashboard(){
     return base.map(function(e){var t=e.tags.filter(function(x){return x!==DIR_FEM_TAG});if(dirFemOf(metaOf(filmMeta,e.name,e.year)))t=t.concat([DIR_FEM_TAG]);return Object.assign({},e,{tags:t})})},[pd,filmMeta]);
   // Films TMDB could not answer for and the admin has not yet: the admin is asked about these.
   var dirTodo=useMemo(function(){var seen={},out=[];all.forEach(function(e){var k=e.name+'|||'+e.year;if(seen[k])return;seen[k]=1;var m=metaOf(filmMeta,e.name,e.year);if(m&&m.tmdb_id&&m.dir_fem===null&&m.dir_fem_manual!==true&&m.dir_fem_manual!==false)out.push(m)});return out},[all,filmMeta]);
-  var[showDirG,sShowDirG]=useState(false);var[dirQ,sDirQ]=useState('');
+  var[showDirG,sShowDirG]=useState(false);var[adminMenu,sAdminMenu]=useState(false);var[dirQ,sDirQ]=useState('');
   var setDirFem=useCallback(function(m,v){sFilmMeta(function(p){var n=Object.assign({},p);n[m.title+'|||'+m.year]=Object.assign({},m,{dir_fem_manual:v});return n});
     reportSave('Director gender',sb.from('film_metadata').update({dir_fem_manual:v}).eq('title',m.title).eq('year',m.year).select('title'))},[reportSave]);
   // Every film with ANY diary row, shorts and series included. `all` drops those two on purpose
@@ -1863,11 +1863,20 @@ export default function Dashboard(){
         var badge=t.id==='costs'&&dq.nP.length>0;
         return <button key={t.id} onClick={function(){sTab(t.id);cls()}} title={badge?dq.nP.length+' theatre visits have no price yet, so the totals there are a floor':undefined} style={{padding:'8px 14px',fontSize:12,fontWeight:active?500:400,color:active?T.primary:N.muted,background:'transparent',border:'none',borderBottom:active?'1.5px solid '+T.primary:'1.5px solid transparent',marginBottom:-1,cursor:'pointer',letterSpacing:'0.02em'}}>{t.l}{badge&&<span style={{display:'inline-block',width:6,height:6,borderRadius:'50%',background:T.primary,marginLeft:5,verticalAlign:'top',marginTop:1}}/>}</button>})}</div>
       <div className="flex items-center gap-2 ml-auto" style={{paddingBottom:6}}>
-        {isAdmin&&<span className="text-xs" style={{color:T.primary,letterSpacing:'0.1em',textTransform:'uppercase'}}>Admin</span>}
         <button onClick={function(){sShowPicker(true)}} style={btnSecondary}>{'\u25BE '}{T.name}</button>
-        {isAdmin?<button onClick={doSignOut} style={btnSecondary}>Sign out</button>:<button onClick={function(){sShowPwModal(true)}} style={btnSecondary}>Admin</button>}
-        {isAdmin&&<button onClick={function(){sSI(true)}} style={btnSecondary}>Import</button>}
-        {isAdmin&&<button onClick={function(){sShowDirG(true)}} style={Object.assign({},btnSecondary,dirTodo.length?{borderColor:T.primary,color:T.primary}:{})} title="Which films have a woman or non-binary person among their directors">Directors{dirTodo.length?' \u00b7 '+dirTodo.length+' to check':''}</button>}
+        {/* One icon for everything admin. Signed out it opens the sign-in; signed in it drops a
+            menu, and a dot on the icon says something in it is waiting (films to check). */}
+        <div style={{position:'relative'}}>
+          <button onClick={function(){if(isAdmin)sAdminMenu(function(v){return!v});else sShowPwModal(true)}} aria-label={isAdmin?'Admin menu':'Admin sign in'} title={isAdmin?'Admin':'Admin sign in'} style={Object.assign({},btnSecondary,{padding:'5px 8px',display:'flex',alignItems:'center',position:'relative',color:isAdmin?T.primary:btnSecondary.color,border:'0.5px solid '+(isAdmin?T.primary:N.borderStrong)})}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            {isAdmin&&dirTodo.length>0&&<span style={{position:'absolute',top:-3,right:-3,width:8,height:8,borderRadius:4,background:T.primary}}/>}
+          </button>
+          {isAdmin&&adminMenu&&<div style={{position:'fixed',inset:0,zIndex:40}} onClick={function(){sAdminMenu(false)}}/>}
+          {isAdmin&&adminMenu&&<div style={{position:'absolute',right:0,top:'calc(100% + 6px)',zIndex:41,minWidth:200,background:N.surface,border:'0.5px solid '+N.borderStrong,borderRadius:4,padding:4,boxShadow:'0 8px 24px rgba(0,0,0,0.3)'}}>
+            {[{l:'Import',f:function(){sSI(true)}},{l:'Directors',n:dirTodo.length,f:function(){sShowDirG(true)}},{l:'Sign out',f:doSignOut}].map(function(it){return <button key={it.l} onClick={function(){sAdminMenu(false);it.f()}} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,width:'100%',textAlign:'left',padding:'7px 10px',fontSize:12,color:N.ink,background:'transparent',border:'none',borderRadius:3,cursor:'pointer'}} onMouseEnter={function(e){e.currentTarget.style.background=N.surfaceAlt}} onMouseLeave={function(e){e.currentTarget.style.background='transparent'}}>
+              <span>{it.l}</span>{it.n?<span style={{fontSize:10,padding:'1px 6px',borderRadius:8,background:T.primary,color:T.chartTextColor||NEUTRAL.ink}}>{it.n} to check</span>:null}</button>})}
+          </div>}
+        </div>
       </div>
     </div>
 
