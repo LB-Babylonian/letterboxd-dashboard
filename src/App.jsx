@@ -2201,7 +2201,6 @@ export default function Dashboard(){
             return <button key={o.k} onClick={function(){sRatSec(o.k)}} style={{padding:'6px 14px',fontSize:12,borderRadius:4,cursor:'pointer',border:'none',
               fontWeight:on?500:400,background:on?N.surfaceAlt:'transparent',color:on?N.ink:N.muted}}>{o.l}</button>})}
         </div>
-        <span className="text-xs" style={{color:N.mutedSoft}}>{ratSec==='taste'?'What you rate highly, and what you don’t':'The rating logged on the night, against the one the film holds today · all time'}</span>
       </div>
 
       {ratSec==='taste'&&<div className="space-y-6">
