@@ -1308,18 +1308,25 @@ export default function Dashboard(){
   // Genres, directors, cast, countries and decades come from metadata, which every rated film has,
   // so they run off efAll. Friends, platforms and theatres come from diary tags, which only a
   // logged film can carry, so they stay on efOnce and say so in the caption.
+  // efOnce keeps one row per film (its latest watch), but friends, platforms and theatres belong
+  // to each watch: 2001 seen at Pathé Batignolles and later at the Christine counted for the
+  // Christine only. So those three sets credit the film to everything from ANY of its watches in
+  // the period, still once per film and with today's rating.
+  var watchTags=useMemo(function(){var m={};ef.forEach(function(e){var k=e.name+'|||'+e.year;var w=m[k]||(m[k]={friend:{},plat:{},venue:{}});
+    gC(e.tags,fullReg).forEach(function(c){w.friend[c]=1});w.plat[gP(e.tags,fullReg)]=1;var v=gV(e.tags,fullReg);if(v)w.venue[getDn(v,fullReg)]=1});return m},[ef,fullReg]);
+  var wKeys=function(e,set){var w=watchTags[e.name+'|||'+e.year];return w?Object.keys(w[set]):[]};
   var quadData=useMemo(function(){return{
     genre:aggMulti(efAll,function(e){var m=gMeta(e);return m&&m.genres?m.genres.split(', '):[]}),
     dir:aggMulti(efAll,function(e){var m=gMeta(e);return m&&m.directors?m.directors.split(', '):[]}),
     cast:aggMulti(efAll,function(e){var m=gMeta(e);return m&&m.cast_members?m.cast_members.split(', '):[]}),
-    friend:aggMulti(efOnce,function(e){return gC(e.tags,fullReg)}),
+    friend:aggMulti(efOnce,function(e){return wKeys(e,'friend')}),
     // gP folds every cinema watch into one "Theater" bucket, which is the right grain here:
     // the platform question is how a film reached you, and the venue set answers which room.
-    plat:aggMulti(efOnce,function(e){return[gP(e.tags,fullReg)]}),
-    venue:aggMulti(efOnce,function(e){var v=gV(e.tags,fullReg);return v?[getDn(v,fullReg)]:[]}),
+    plat:aggMulti(efOnce,function(e){return wKeys(e,'plat')}),
+    venue:aggMulti(efOnce,function(e){return wKeys(e,'venue')}),
     country:aggMulti(efAll,function(e){var m=gMeta(e);return m&&m.countries?m.countries.split(', '):[]}),
     decade:aggMulti(efAll,function(e){return[Math.floor(e.year/10)*10+'s']})
-  }},[efAll,efOnce,filmMeta,fullReg]);
+  }},[efAll,efOnce,filmMeta,fullReg,watchTags]);
   var quadSrc=quadData[quadSet]||quadData.genre;
   // Whatever is selected in the set currently on the map, and the films behind it. Runs off
   // efOnce so the list length matches the count the dot was plotted at.
@@ -1327,15 +1334,13 @@ export default function Dashboard(){
   var quadFilms=useMemo(function(){
     if(!quadSelName)return[];
     return (quadCfg.diaryOnly?efOnce:efAll).filter(function(e){
-      if(quadSet==='friend')return gC(e.tags,fullReg).indexOf(quadSelName)!==-1;
-      if(quadSet==='plat')return gP(e.tags,fullReg)===quadSelName;
-      if(quadSet==='venue'){var v=gV(e.tags,fullReg);return !!v&&getDn(v,fullReg)===quadSelName}
+      if(quadSet==='friend'||quadSet==='plat'||quadSet==='venue')return wKeys(e,quadSet).indexOf(quadSelName)!==-1;
       if(quadSet==='decade')return Math.floor(e.year/10)*10===parseInt(quadSelName);
       var m=gMeta(e);if(!m)return false;
       var f=quadSet==='dir'?m.directors:quadSet==='cast'?m.cast_members:quadSet==='country'?m.countries:m.genres;
       return !!f&&f.split(', ').indexOf(quadSelName)!==-1;
     });
-  },[efOnce,efAll,quadCfg,quadSet,quadSelName,fullReg,filmMeta]);
+  },[efOnce,efAll,quadCfg,quadSet,quadSelName,fullReg,filmMeta,watchTags]);
   var quad=useMemo(function(){
     var pts=quadSrc.filter(function(d){return d.Films>=quadCfg.min&&d.Avg>0});
     if(!pts.length)return{pts:[],plain:[],labeled:[],mx:0,my:0,yDom:[0,5]};
